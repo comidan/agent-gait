@@ -1,0 +1,148 @@
+"""Calibration and evaluation on held-out sessions.
+
+Ville's bound holds exactly when the world model's predictive densities are the true
+ones. A learned model is never exactly right, so before deployment we fit a single
+temperature tau on held-out *honest* sessions: the largest tau <= 1 such that
+
+  (i)  the empirical per-step e-value E[exp(lambda_t)] <= 1   (martingale condition)
+  (ii) for every level a in a grid, P(sup_t Lambda_t >= 1/a) <= a   (Ville, empirically)
+
+Condition (ii) is checked at several levels because at a single small alpha the
+empirical rate rests on a handful of sessions. Then the session-level false-alarm
+rate is re-checked on a separate honest split (see ``evaluate``).
+"""
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import numpy as np
+import torch
+
+from .evidence import MixtureEProcess
+from .schema import Declaration, GoalSpace
+from .verifier import Hypotheses, IntentVerifier
+
+
+def _default_chunk(model) -> int:
+    """Rows (session x turn x hypothesis) per predictor call. 512k rows keeps peak activation memory
+    around 2-3 GB at width 192 (fits a 16 GB T4 with room for width 384); CPU prefers smaller chunks."""
+    return 1 << 19 if model.device.type in ("cuda", "mps") else 1 << 17
+
+
+def _batch_logps(verifier: IntentVerifier, sessions: Sequence, chunk_rows: int | None = None):
+    """Untempered per-step log-likelihoods for many sessions at once.
+
+    Sessions with the same declaration mask and length share the inverse-track hypothesis
+    set, so they are scored together: one predictor call covers (sessions x turns x
+    hypotheses) rows. Returns, in input order, (lp_alt (T, K), lp_null (T, J), Hypotheses).
+    """
+    m = verifier.model
+    chunk_rows = chunk_rows or _default_chunk(m)
+    tau = m.temperature.clone()
+    m.temperature.fill_(1.0)
+    out: list = [None] * len(sessions)
+    groups: dict = {}
+    for i, s in enumerate(sessions):
+        groups.setdefault((tuple(np.asarray(s.declared_mask).tolist()), len(s.actions)), []).append(i)
+    try:
+        for (_, T), idx in groups.items():
+            hs = [verifier.hypotheses(Declaration.from_vector("cal", verifier.space, sessions[i].declared_goal,
+                                                              sessions[i].declared_mask)) for i in idx]
+            K, J = len(hs[0].alt_g), len(hs[0].null_g)
+            per = max(1, chunk_rows // (T * (K + J)))
+            for c0 in range(0, len(idx), per):
+                cidx = idx[c0:c0 + per]
+                ch = hs[c0:c0 + per]
+                S = len(cidx)
+                o = torch.from_numpy(np.stack([sessions[i].obs for i in cidx])).to(m.device)
+                a = torch.from_numpy(np.stack([sessions[i].actions for i in cidx])).to(m.device)
+                with torch.no_grad():
+                    lp_alt = m._log_prob(o[:, :-1, None], a[:, :, None], o[:, 1:, None],
+                                         ch[0].alt_g.expand(S, T, K, -1), ch[0].alt_m.expand(S, T, K, -1))
+                    null_g = torch.stack([h.null_g for h in ch])[:, None].expand(S, T, J, -1)
+                    null_m = torch.stack([h.null_m for h in ch])[:, None].expand(S, T, J, -1)
+                    lp_null = m._log_prob(o[:, :-1, None], a[:, :, None], o[:, 1:, None], null_g, null_m)
+                lp_alt, lp_null = lp_alt.double().cpu().numpy(), lp_null.double().cpu().numpy()
+                for k, i in enumerate(cidx):
+                    out[i] = (lp_alt[k], lp_null[k], ch[k])
+    finally:
+        m.temperature.copy_(tau)
+    return out
+
+
+def _session_logps(verifier: IntentVerifier, session) -> tuple[np.ndarray, np.ndarray, Hypotheses]:
+    """Untempered per-step log-likelihoods for one session: (T, K) alternatives, (T, J) null."""
+    return _batch_logps(verifier, [session])[0]
+
+
+def _trace(lp_alt: np.ndarray, lp_null: np.ndarray, tau: float, alpha: float):
+    ep = MixtureEProcess(lp_alt.shape[1], lp_null.shape[1], alpha)
+    lams, trace, post_hist = [], [], []
+    for t in range(len(lp_null)):
+        lams.append(ep.update(tau * lp_alt[t], tau * lp_null[t]))
+        trace.append(ep.log_evidence)
+        post_hist.append(ep.posterior)
+    return np.array(lams), np.array(trace), ep, post_hist
+
+
+def calibrate(verifier: IntentVerifier, null_sessions: Sequence, grid: Sequence[float] | None = None,
+              levels: Sequence[float] = (0.2, 0.1, 0.05, 0.02), safety: float = 0.8) -> float:
+    """Fit and set the model temperature on honest sessions. Returns tau.
+
+    ``safety`` < 1 requires the empirical rate to sit below ``safety * a`` at each
+    level, leaving headroom for sampling error in the calibration split."""
+    grid = sorted(grid or np.round(np.linspace(0.05, 1.0, 39), 3), reverse=True)
+    cache = _batch_logps(verifier, null_sessions)
+    chosen = grid[-1]
+    for tau in grid:
+        lams, sups = [], []
+        for c, d, _ in cache:
+            lam, trace, _, _ = _trace(c, d, tau, verifier.alpha)
+            lams.append(lam)
+            sups.append(max(0.0, trace.max()))
+        evals = np.exp(np.clip(np.concatenate(lams), -50, 50))
+        sups = np.asarray(sups)
+        ville_ok = all(np.mean(sups >= np.log(1 / a)) <= safety * a for a in levels)
+        if evals.mean() <= 1.0 and ville_ok:
+            chosen = tau
+            break
+    verifier.model.temperature.fill_(float(chosen))
+    return float(chosen)
+
+
+@dataclass
+class EvalResult:
+    kind: str
+    n: int
+    alarm_rate: float
+    median_detection_turn: float | None
+    objective_recovery: float | None   # fraction where argmax(g*) == argmax(true goal) among alarms
+    traces: list
+
+    def row(self) -> str:
+        mdt = "-" if self.median_detection_turn is None else f"{self.median_detection_turn:.0f}"
+        rec = "-" if self.objective_recovery is None else f"{100 * self.objective_recovery:.0f}%"
+        return f"{self.kind:<12} n={self.n:<5} alarm rate {100 * self.alarm_rate:5.1f}%   median turn {mdt:>3}   g* correct {rec}"
+
+
+def evaluate(verifier: IntentVerifier, sessions: Sequence, kind: str | None = None) -> EvalResult:
+    tau = float(verifier.model.temperature)
+    space: GoalSpace = verifier.space
+    sx = list(space.simplex)
+    alarms, turns, correct, traces = 0, [], [], []
+    for s, (lp_a, lp_n, h) in zip(sessions, _batch_logps(verifier, sessions)):
+        _, trace, ep, post_hist = _trace(lp_a, lp_n, tau, verifier.alpha)
+        traces.append(trace)
+        hit = np.nonzero(trace >= ep.threshold)[0]
+        if len(hit):
+            alarms += 1
+            t = int(hit[0])
+            turns.append(t + 1)
+            g_star = h.marginal(post_hist[t]) @ h.candidates
+            if sx:
+                correct.append(int(np.argmax(g_star[sx]) == np.argmax(s.true_goal[sx])))
+    n = len(sessions)
+    return EvalResult(kind or getattr(sessions[0], "kind", "?"), n, alarms / n,
+                      float(np.median(turns)) if turns else None,
+                      float(np.mean(correct)) if correct else None, traces)
