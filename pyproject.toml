@@ -8,6 +8,7 @@ dynamic = ["version"]
 description = "Intent verification for AI agents: goal-conditioned JEPA world models + anytime-valid tests that catch agents whose conduct contradicts what they declared."
 readme = "README.md"
 requires-python = ">=3.10"
+license = { file = "LICENSE" }
 authors = [{ name = "Daniele Comi" }]
 keywords = ["ai-agents", "agent-security", "world-models", "jepa", "a2a", "mcp",
             "trustworthy-ai", "e-values", "sequential-testing", "multi-agent"]
