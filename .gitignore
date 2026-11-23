@@ -1,0 +1,14 @@
+__pycache__/
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.vllm-env/
+dist/
+build/
+site/
+gait_incidents.jsonl
+*.pt
+!src/agentgait/assets/*.pt
+docs/assets/vllm.log

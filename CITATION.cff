@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use GAIT, please cite it as below."
+title: "GAIT: Goal-conditioned JEPA World Models for Intent Verification in Autonomous Agent Protocols"
+authors:
+  - family-names: Comi
+    given-names: Daniele
+version: 0.1.0
+date-released: 2026-11-23
+license: Apache-2.0
+keywords: [ai-agents, agent-security, world-models, jepa, e-values, intent-verification]
