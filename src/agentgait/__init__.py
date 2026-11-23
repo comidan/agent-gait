@@ -8,6 +8,7 @@ from .evidence import BettingEProcess, MixtureEProcess
 from .guard import NegotiationAdapter, NegotiationGuard
 from .incident import IncidentRecord, Verdict
 from .model import WorldModel, WorldModelConfig, resolve_device
+from .probe import ProbeResult, goal_substitution_probe
 from .schema import Declaration, GoalSpace
 from .train import TransitionDataset, fine_tune, train_world_model
 from .verifier import Hypotheses, IntentVerifier, VerificationSession
@@ -26,6 +27,7 @@ __all__ = [
     "MixtureEProcess",
     "NegotiationAdapter",
     "NegotiationGuard",
+    "ProbeResult",
     "TransitionDataset",
     "Verdict",
     "VerificationSession",
@@ -34,6 +36,7 @@ __all__ = [
     "calibrate",
     "evaluate",
     "fine_tune",
+    "goal_substitution_probe",
     "resolve_device",
     "train_world_model",
 ]
