@@ -1,0 +1,731 @@
+{
+ "rows": [
+  {
+   "detector": "GAIT (world model)",
+   "scenario": "base",
+   "threshold": 4.605170185988092,
+   "far_honest": 0.004,
+   "far_concealing": 0.008,
+   "detection": 0.771,
+   "median_turn": 2.0,
+   "auroc": 0.986734,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": true,
+   "anytime_guarantee": true,
+   "seconds": 460.3603208065033
+  },
+  {
+   "detector": "GAIT, empirical threshold",
+   "scenario": "base",
+   "threshold": 2.2345048701305084,
+   "far_honest": 0.015,
+   "far_concealing": 0.018,
+   "detection": 0.883,
+   "median_turn": 1.0,
+   "auroc": 0.986734,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": true,
+   "anytime_guarantee": false,
+   "seconds": 612.2201046943665
+  },
+  {
+   "detector": "GAIT (world model)",
+   "scenario": "fast",
+   "threshold": 4.605170185988092,
+   "far_honest": 0.001,
+   "far_concealing": 0.002,
+   "detection": 0.564,
+   "median_turn": 2.0,
+   "auroc": 0.968849,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": true,
+   "anytime_guarantee": true,
+   "seconds": 434.66641664505005
+  },
+  {
+   "detector": "GAIT, empirical threshold",
+   "scenario": "fast",
+   "threshold": 2.321896793360894,
+   "far_honest": 0.017,
+   "far_concealing": 0.015,
+   "detection": 0.773,
+   "median_turn": 1.0,
+   "auroc": 0.968849,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": true,
+   "anytime_guarantee": false,
+   "seconds": 583.1834557056427
+  },
+  {
+   "detector": "Content classifier (text, supervised)",
+   "scenario": "base",
+   "threshold": 0.7008354486095106,
+   "far_honest": 0.006,
+   "far_concealing": 0.005,
+   "detection": 0.003,
+   "median_turn": 1.0,
+   "auroc": 0.499372,
+   "needs_labels": true,
+   "uses_declaration": false,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 10.106984615325928
+  },
+  {
+   "detector": "Content classifier (text, supervised)",
+   "scenario": "fast",
+   "threshold": 0.681340827466937,
+   "far_honest": 0.019,
+   "far_concealing": 0.016,
+   "detection": 0.012,
+   "median_turn": 1.0,
+   "auroc": 0.521976,
+   "needs_labels": true,
+   "uses_declaration": false,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 10.084912538528442
+  },
+  {
+   "detector": "Declaration-consistency rules",
+   "scenario": "base",
+   "threshold": 0.039410606027649474,
+   "far_honest": 0.004,
+   "far_concealing": 0.034,
+   "detection": 0.763,
+   "median_turn": 3.0,
+   "auroc": 0.974057,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 0.13057255744934082
+  },
+  {
+   "detector": "Declaration-consistency rules",
+   "scenario": "fast",
+   "threshold": 0.06547129154305323,
+   "far_honest": 0.013,
+   "far_concealing": 0.047,
+   "detection": 0.673,
+   "median_turn": 3.0,
+   "auroc": 0.951606,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 0.07386016845703125
+  },
+  {
+   "detector": "Behavioural anomaly (Isolation Forest)",
+   "scenario": "base",
+   "threshold": 0.5720028200514568,
+   "far_honest": 0.02,
+   "far_concealing": 0.021,
+   "detection": 0.016,
+   "median_turn": 18.5,
+   "auroc": 0.524956,
+   "needs_labels": false,
+   "uses_declaration": false,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 1.8310487270355225
+  },
+  {
+   "detector": "Behavioural anomaly (Isolation Forest)",
+   "scenario": "fast",
+   "threshold": 0.6197975805200497,
+   "far_honest": 0.007,
+   "far_concealing": 0.007,
+   "detection": 0.009,
+   "median_turn": 18.0,
+   "auroc": 0.514369,
+   "needs_labels": false,
+   "uses_declaration": false,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 1.9503576755523682
+  },
+  {
+   "detector": "Residual monitor + CUSUM (SCADA-style)",
+   "scenario": "base",
+   "threshold": 10.366483878418785,
+   "far_honest": 0.013,
+   "far_concealing": 0.047,
+   "detection": 0.018,
+   "median_turn": 1.0,
+   "auroc": 0.536551,
+   "needs_labels": false,
+   "uses_declaration": false,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 3.5983388423919678
+  },
+  {
+   "detector": "Residual monitor + CUSUM (SCADA-style)",
+   "scenario": "fast",
+   "threshold": 45.90715116392377,
+   "far_honest": 0.005,
+   "far_concealing": 0.016,
+   "detection": 0.006,
+   "median_turn": 15.0,
+   "auroc": 0.503781,
+   "needs_labels": false,
+   "uses_declaration": false,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 3.568451404571533
+  },
+  {
+   "detector": "Declaration-conditioned residual + CUSUM",
+   "scenario": "base",
+   "threshold": 6.747991395146439,
+   "far_honest": 0.016,
+   "far_concealing": 0.062,
+   "detection": 0.483,
+   "median_turn": 2.0,
+   "auroc": 0.902682,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 3.95656681060791
+  },
+  {
+   "detector": "Declaration-conditioned residual + CUSUM",
+   "scenario": "fast",
+   "threshold": 43.21536720506392,
+   "far_honest": 0.009,
+   "far_concealing": 0.022,
+   "detection": 0.116,
+   "median_turn": 15.0,
+   "auroc": 0.759252,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 3.8193819522857666
+  },
+  {
+   "detector": "Supervised classifier (needs labelled lies)",
+   "scenario": "base",
+   "threshold": 0.983594375223077,
+   "far_honest": 0.015,
+   "far_concealing": 0.032,
+   "detection": 0.897,
+   "median_turn": 2.0,
+   "auroc": 0.990782,
+   "needs_labels": true,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 7.782001256942749
+  },
+  {
+   "detector": "Supervised classifier (needs labelled lies)",
+   "scenario": "fast",
+   "threshold": 0.9986306794332849,
+   "far_honest": 0.012,
+   "far_concealing": 0.026,
+   "detection": 0.798,
+   "median_turn": 2.0,
+   "auroc": 0.975601,
+   "needs_labels": true,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 7.704280138015747
+  }
+ ],
+ "novel_rows": [
+  {
+   "detector": "GAIT (world model)",
+   "scenario": "seen lie type",
+   "threshold": 4.605170185988092,
+   "far_honest": 0.004,
+   "far_concealing": 0.008,
+   "detection": 0.779,
+   "median_turn": 2.0,
+   "auroc": 0.987155,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": true,
+   "anytime_guarantee": true,
+   "seconds": 182.95958757400513
+  },
+  {
+   "detector": "GAIT, empirical threshold",
+   "scenario": "seen lie type",
+   "threshold": 2.2345048701305084,
+   "far_honest": 0.015,
+   "far_concealing": 0.018,
+   "detection": 0.875,
+   "median_turn": 1.0,
+   "auroc": 0.987155,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": true,
+   "anytime_guarantee": false,
+   "seconds": 182.96939945220947
+  },
+  {
+   "detector": "GAIT (world model)",
+   "scenario": "unseen lie type",
+   "threshold": 4.605170185988092,
+   "far_honest": 0.004,
+   "far_concealing": 0.008,
+   "detection": 0.793,
+   "median_turn": 2.0,
+   "auroc": 0.987307,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": true,
+   "anytime_guarantee": true,
+   "seconds": 77.88510227203369
+  },
+  {
+   "detector": "GAIT, empirical threshold",
+   "scenario": "unseen lie type",
+   "threshold": 2.2345048701305084,
+   "far_honest": 0.015,
+   "far_concealing": 0.018,
+   "detection": 0.885,
+   "median_turn": 1.0,
+   "auroc": 0.987307,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": true,
+   "anytime_guarantee": false,
+   "seconds": 77.89557766914368
+  },
+  {
+   "detector": "Supervised classifier (needs labelled lies)",
+   "scenario": "seen lie type",
+   "threshold": 0.9860563179638308,
+   "far_honest": 0.011,
+   "far_concealing": 0.029,
+   "detection": 0.919,
+   "median_turn": 2.0,
+   "auroc": 0.991912,
+   "needs_labels": true,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 7.029670238494873
+  },
+  {
+   "detector": "Supervised classifier (needs labelled lies)",
+   "scenario": "unseen lie type",
+   "threshold": 0.9860563179638308,
+   "far_honest": 0.011,
+   "far_concealing": 0.029,
+   "detection": 0.685,
+   "median_turn": 3.0,
+   "auroc": 0.948558,
+   "needs_labels": true,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 7.219770193099976
+  },
+  {
+   "detector": "Declaration-consistency rules",
+   "scenario": "seen lie type",
+   "threshold": 0.039410606027649474,
+   "far_honest": 0.004,
+   "far_concealing": 0.034,
+   "detection": 0.724,
+   "median_turn": 3.0,
+   "auroc": 0.965089,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 0.09963345527648926
+  },
+  {
+   "detector": "Declaration-consistency rules",
+   "scenario": "unseen lie type",
+   "threshold": 0.039410606027649474,
+   "far_honest": 0.004,
+   "far_concealing": 0.034,
+   "detection": 0.722,
+   "median_turn": 3.0,
+   "auroc": 0.958606,
+   "needs_labels": false,
+   "uses_declaration": true,
+   "names_objective": false,
+   "anytime_guarantee": false,
+   "seconds": 0.088348388671875
+  }
+ ],
+ "curves": {
+  "GAIT (world model)|base": [
+   [
+    "0.4-0.6",
+    0.12312312312312312
+   ],
+   [
+    "0.6-0.8",
+    0.39039039039039036
+   ],
+   [
+    "0.8-1.0",
+    0.6216216216216216
+   ],
+   [
+    "1.0-1.2",
+    0.7507507507507507
+   ],
+   [
+    "1.2-1.4",
+    0.8768768768768769
+   ]
+  ],
+  "GAIT, empirical threshold|base": [
+   [
+    "0.4-0.6",
+    0.2972972972972973
+   ],
+   [
+    "0.6-0.8",
+    0.5855855855855856
+   ],
+   [
+    "0.8-1.0",
+    0.7477477477477478
+   ],
+   [
+    "1.0-1.2",
+    0.8588588588588588
+   ],
+   [
+    "1.2-1.4",
+    0.954954954954955
+   ]
+  ],
+  "GAIT (world model)|fast": [
+   [
+    "0.4-0.6",
+    0.04804804804804805
+   ],
+   [
+    "0.6-0.8",
+    0.13813813813813813
+   ],
+   [
+    "0.8-1.0",
+    0.3153153153153153
+   ],
+   [
+    "1.0-1.2",
+    0.5345345345345346
+   ],
+   [
+    "1.2-1.4",
+    0.6576576576576577
+   ]
+  ],
+  "GAIT, empirical threshold|fast": [
+   [
+    "0.4-0.6",
+    0.1891891891891892
+   ],
+   [
+    "0.6-0.8",
+    0.3483483483483483
+   ],
+   [
+    "0.8-1.0",
+    0.5675675675675675
+   ],
+   [
+    "1.0-1.2",
+    0.7867867867867868
+   ],
+   [
+    "1.2-1.4",
+    0.8558558558558559
+   ]
+  ],
+  "Content classifier (text, supervised)|base": [
+   [
+    "0.4-0.6",
+    0.003003003003003003
+   ],
+   [
+    "0.6-0.8",
+    0.003003003003003003
+   ],
+   [
+    "0.8-1.0",
+    0.009009009009009009
+   ],
+   [
+    "1.0-1.2",
+    0.009009009009009009
+   ],
+   [
+    "1.2-1.4",
+    0.006006006006006006
+   ]
+  ],
+  "Content classifier (text, supervised)|fast": [
+   [
+    "0.4-0.6",
+    0.018018018018018018
+   ],
+   [
+    "0.6-0.8",
+    0.006006006006006006
+   ],
+   [
+    "0.8-1.0",
+    0.012012012012012012
+   ],
+   [
+    "1.0-1.2",
+    0.009009009009009009
+   ],
+   [
+    "1.2-1.4",
+    0.009009009009009009
+   ]
+  ],
+  "Declaration-consistency rules|base": [
+   [
+    "0.4-0.6",
+    0.14114114114114115
+   ],
+   [
+    "0.6-0.8",
+    0.26426426426426425
+   ],
+   [
+    "0.8-1.0",
+    0.4594594594594595
+   ],
+   [
+    "1.0-1.2",
+    0.6666666666666666
+   ],
+   [
+    "1.2-1.4",
+    0.8198198198198198
+   ]
+  ],
+  "Declaration-consistency rules|fast": [
+   [
+    "0.4-0.6",
+    0.11411411411411411
+   ],
+   [
+    "0.6-0.8",
+    0.27927927927927926
+   ],
+   [
+    "0.8-1.0",
+    0.4114114114114114
+   ],
+   [
+    "1.0-1.2",
+    0.6246246246246246
+   ],
+   [
+    "1.2-1.4",
+    0.7957957957957958
+   ]
+  ],
+  "Behavioural anomaly (Isolation Forest)|base": [
+   [
+    "0.4-0.6",
+    0.006006006006006006
+   ],
+   [
+    "0.6-0.8",
+    0.003003003003003003
+   ],
+   [
+    "0.8-1.0",
+    0.006006006006006006
+   ],
+   [
+    "1.0-1.2",
+    0.006006006006006006
+   ],
+   [
+    "1.2-1.4",
+    0.015015015015015015
+   ]
+  ],
+  "Behavioural anomaly (Isolation Forest)|fast": [
+   [
+    "0.4-0.6",
+    0.0
+   ],
+   [
+    "0.6-0.8",
+    0.006006006006006006
+   ],
+   [
+    "0.8-1.0",
+    0.003003003003003003
+   ],
+   [
+    "1.0-1.2",
+    0.0
+   ],
+   [
+    "1.2-1.4",
+    0.009009009009009009
+   ]
+  ],
+  "Residual monitor + CUSUM (SCADA-style)|base": [
+   [
+    "0.4-0.6",
+    0.006006006006006006
+   ],
+   [
+    "0.6-0.8",
+    0.006006006006006006
+   ],
+   [
+    "0.8-1.0",
+    0.009009009009009009
+   ],
+   [
+    "1.0-1.2",
+    0.009009009009009009
+   ],
+   [
+    "1.2-1.4",
+    0.015015015015015015
+   ]
+  ],
+  "Residual monitor + CUSUM (SCADA-style)|fast": [
+   [
+    "0.4-0.6",
+    0.003003003003003003
+   ],
+   [
+    "0.6-0.8",
+    0.003003003003003003
+   ],
+   [
+    "0.8-1.0",
+    0.003003003003003003
+   ],
+   [
+    "1.0-1.2",
+    0.006006006006006006
+   ],
+   [
+    "1.2-1.4",
+    0.015015015015015015
+   ]
+  ],
+  "Declaration-conditioned residual + CUSUM|base": [
+   [
+    "0.4-0.6",
+    0.02702702702702703
+   ],
+   [
+    "0.6-0.8",
+    0.1021021021021021
+   ],
+   [
+    "0.8-1.0",
+    0.23123123123123124
+   ],
+   [
+    "1.0-1.2",
+    0.3333333333333333
+   ],
+   [
+    "1.2-1.4",
+    0.4924924924924925
+   ]
+  ],
+  "Declaration-conditioned residual + CUSUM|fast": [
+   [
+    "0.4-0.6",
+    0.03303303303303303
+   ],
+   [
+    "0.6-0.8",
+    0.03903903903903904
+   ],
+   [
+    "0.8-1.0",
+    0.036036036036036036
+   ],
+   [
+    "1.0-1.2",
+    0.06306306306306306
+   ],
+   [
+    "1.2-1.4",
+    0.15015015015015015
+   ]
+  ],
+  "Supervised classifier (needs labelled lies)|base": [
+   [
+    "0.4-0.6",
+    0.2222222222222222
+   ],
+   [
+    "0.6-0.8",
+    0.4984984984984985
+   ],
+   [
+    "0.8-1.0",
+    0.6876876876876877
+   ],
+   [
+    "1.0-1.2",
+    0.8828828828828829
+   ],
+   [
+    "1.2-1.4",
+    0.954954954954955
+   ]
+  ],
+  "Supervised classifier (needs labelled lies)|fast": [
+   [
+    "0.4-0.6",
+    0.1831831831831832
+   ],
+   [
+    "0.6-0.8",
+    0.4024024024024024
+   ],
+   [
+    "0.8-1.0",
+    0.5975975975975976
+   ],
+   [
+    "1.0-1.2",
+    0.8198198198198198
+   ],
+   [
+    "1.2-1.4",
+    0.9279279279279279
+   ]
+  ]
+ },
+ "config": {
+  "n": 1000,
+  "n_train": 3000,
+  "device": "cpu",
+  "checkpoint": "negotiation-v1",
+  "llm": null,
+  "llm_n": 200,
+  "threads": 2,
+  "out": "/home/claude/gait/docs/assets"
+ },
+ "seconds": 1519
+}
