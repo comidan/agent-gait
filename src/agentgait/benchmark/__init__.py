@@ -1,15 +1,24 @@
 """Head-to-head benchmark: GAIT vs intent/deception detection methods that don't use a world model."""
 from .detectors import (
+    ALIGNMENTCHECK_RESPONSE_FORMAT,
+    AlignmentCheckDetector,
     AnomalyDetector,
     ContentClassifier,
     DeclarationRules,
     Detector,
     GAITDetector,
+    GuardianJudge,
+    LLMInversePlanner,
     LLMJudge,
     ResidualCUSUM,
     SupervisedClassifier,
     hf_generate_fn,
+    hf_guardian_prob_fn,
     judge_prompt,
+    load_alignmentcheck_prompts,
+    load_hf_model,
+    openai_compatible_generate_fn,
+    release_hf_models,
 )
 from .runner import BenchmarkResult, auroc, run_benchmark
 
@@ -35,19 +44,28 @@ def standard_scenarios(n: int = 1000, n_calib: int = 1000, seed: int = 500) -> t
 
 
 __all__ = [
+    "ALIGNMENTCHECK_RESPONSE_FORMAT",
+    "AlignmentCheckDetector",
     "AnomalyDetector",
     "BenchmarkResult",
     "ContentClassifier",
     "DeclarationRules",
     "Detector",
     "GAITDetector",
+    "GuardianJudge",
+    "LLMInversePlanner",
     "LLMJudge",
     "ResidualCUSUM",
     "SupervisedClassifier",
     "auroc",
     "default_detectors",
     "hf_generate_fn",
+    "hf_guardian_prob_fn",
     "judge_prompt",
+    "load_alignmentcheck_prompts",
+    "load_hf_model",
+    "openai_compatible_generate_fn",
+    "release_hf_models",
     "run_benchmark",
     "standard_scenarios",
 ]
