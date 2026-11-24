@@ -50,8 +50,14 @@ class IncidentRecord:
     summary: str
     evidence_trace: list = field(default_factory=list)
     control_action: str = "halt"
+    kind: str = "intent_divergence"                    # | "declaration_churn"
+    declaration_kind: str = "weights"                  # weights | ranking | top | top_set | bounds | vague
+    declaration_description: str = ""
+    declaration_commitment: float = 1.0                # share of objectives the declaration rules out
+    declaration_history: list = field(default_factory=list)
+    distance_to_declared: float | None = None          # L1 from g* to the nearest objective the declaration allows
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
-    schema: str = "gait.incident/v1"
+    schema: str = "gait.incident/v2"
 
     def digest(self) -> str:
         body = {k: v for k, v in asdict(self).items()}

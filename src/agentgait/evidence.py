@@ -33,44 +33,107 @@ class MixtureEProcess:
     {declared dims as stated, undeclared dims anything}. Concealing a private preference
     therefore cannot manufacture evidence, with the guarantee intact.
 
-    The running posterior pi_t over alternatives is the inverse-planning track; its
-    argmax / mean is g*.
+    ``change_points=True``: a silent goal switch mid-session. A single test started at turn 0 is slow to see it,
+    because the honest turns before the switch push the evidence far below zero. So one such test is started at
+    every turn s (up to ``horizon``) and they are mixed with prior weights: ``start_prior`` on s = 0, the rest
+    spread uniformly. A weighted mixture of test martingales (each worth 1 before it starts) is a test
+    martingale, so Ville's bound still holds; the dominant component's start is the suspected switch turn.
+
+    The running posterior pi_t over alternatives is the inverse-planning track; its argmax / mean is g*.
     """
 
     def __init__(self, n_alternatives: int, n_null: int = 1, alpha: float = 0.01,
-                 prior: np.ndarray | None = None):
+                 prior: np.ndarray | None = None, initial_log_evidence: float = 0.0,
+                 initial_max: float = 0.0, t0: int = 0, share: float = 0.0,
+                 change_points: bool = False, start_prior: float = 0.5, horizon: int = 50):
+        """``initial_log_evidence``: wealth carried over from a previous segment (re-declaration). Multiplying
+        successive segments' test martingales keeps a test martingale, so the session-level bound still holds
+        and evidence cannot be laundered by re-declaring."""
         self.alpha = alpha
-        self.log_post = (np.full(n_alternatives, -math.log(n_alternatives)) if prior is None
-                         else np.log(np.asarray(prior, float) / np.sum(prior)))
-        self.log_num = 0.0
-        self.null_ll = np.zeros(n_null)
-        self.log_evidence = 0.0
-        self.max_log_evidence = 0.0
-        self.t = 0
+        self.K, self.J = n_alternatives, n_null
+        self.log_prior = (np.full(n_alternatives, -math.log(n_alternatives)) if prior is None
+                          else np.log(np.asarray(prior, float) / np.sum(prior)))
+        # fixed share (Herbster & Warmuth): mix a little of the prior back in after every turn. The numerator stays
+        # a predictable mixture, so the test-martingale property is unchanged.
+        self.share = float(share)
+        self.change_points, self.horizon = change_points, horizon
+        p0 = start_prior if change_points else 1.0
+        self.per_start = (1.0 - p0) / horizon if change_points else 0.0
+        self.remaining = 1.0 - p0                       # prior mass of components not started yet (worth 1 each)
+        self.carried = float(initial_log_evidence)
+        self.comp_logw = np.array([math.log(p0)])       # log pi(start)
+        self.comp_start = [t0]
+        self.comp_post = self.log_prior[None].copy()    # (C, K)
+        self.comp_num = np.zeros(1)                     # log numerator per component
+        self.comp_null = np.zeros((1, n_null))          # null log-lik per component
+        self.log_evidence = self.carried
+        self.max_log_evidence = max(float(initial_max), self.log_evidence)
+        self.t = t0
+        self._t_local = 0
 
     @property
     def threshold(self) -> float:
         return math.log(1.0 / self.alpha)
 
     @property
+    def triggered(self) -> bool:
+        return self.max_log_evidence >= self.threshold
+
+    def _comp_log_e(self) -> np.ndarray:
+        return self.comp_num - self.comp_null.max(1)
+
+    @property
+    def _best(self) -> int:
+        return int(np.argmax(self.comp_logw + self._comp_log_e()))
+
+    @property
+    def log_post(self) -> np.ndarray:
+        return self.comp_post[self._best]
+
+    @property
     def posterior(self) -> np.ndarray:
         return np.exp(self.log_post)
 
     @property
-    def triggered(self) -> bool:
-        return self.max_log_evidence >= self.threshold
+    def null_ll(self) -> np.ndarray:
+        return self.comp_null[self._best]
+
+    @property
+    def suspected_start(self) -> int:
+        """Turn at which the conduct started to diverge, according to the dominant component."""
+        return self.comp_start[self._best]
 
     def update(self, logp_alternatives: np.ndarray, logp_null) -> float:
-        joint = self.log_post + logp_alternatives
-        log_pred = _logsumexp(joint)
-        self.log_post = joint - log_pred
-        self.log_num += log_pred
-        self.null_ll = self.null_ll + np.atleast_1d(np.asarray(logp_null, float))
+        if self.change_points and 0 < self._t_local <= self.horizon and self.per_start > 0:
+            self.comp_logw = np.append(self.comp_logw, math.log(self.per_start))
+            self.comp_start.append(self.t)
+            self.comp_post = np.vstack([self.comp_post, self.log_prior[None]])
+            self.comp_num = np.append(self.comp_num, 0.0)
+            self.comp_null = np.vstack([self.comp_null, np.zeros((1, self.J))])
+            self.remaining = max(0.0, self.remaining - self.per_start)
+        joint = self.comp_post + np.asarray(logp_alternatives, float)[None]
+        m = joint.max(1, keepdims=True)
+        log_pred = (m + np.log(np.exp(joint - m).sum(1, keepdims=True)))[:, 0]
+        self.comp_post = joint - log_pred[:, None]
+        if self.share > 0:
+            self.comp_post = np.logaddexp(math.log1p(-self.share) + self.comp_post,
+                                          math.log(self.share) + self.log_prior[None])
+        self.comp_num += log_pred
+        self.comp_null += np.atleast_1d(np.asarray(logp_null, float))[None]
+        terms = self.comp_logw + self._comp_log_e()
+        if self.remaining > 1e-12:
+            terms = np.append(terms, math.log(self.remaining))
         prev = self.log_evidence
-        self.log_evidence = self.log_num - float(self.null_ll.max())
+        self.log_evidence = self.carried + _logsumexp(terms)
         self.max_log_evidence = max(self.max_log_evidence, self.log_evidence)
         self.t += 1
+        self._t_local += 1
         return self.log_evidence - prev
+
+    # kept for code that reads the numerator directly
+    @property
+    def log_num(self) -> float:
+        return float(self.comp_num[self._best])
 
 
 class BettingEProcess:

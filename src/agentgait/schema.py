@@ -95,16 +95,34 @@ class GoalSpace:
 
 @dataclass(frozen=True)
 class Declaration:
-    """What a counterparty asserts at handshake. Escrowed by hash at t0: the baseline
-    cannot be revised mid-session."""
+    """What a counterparty asserts at handshake. Escrowed by hash: the baseline cannot be revised silently
+    (a legitimate change goes through ``VerificationSession.redeclare``).
+
+    A declaration is usually a *set* of objectives, not one point:
+
+    goals      exact weights, e.g. {"price": 0.7, "duration": 0.1, ...}       -> one objective
+    ranking    ("price", "lead_time"): price >= lead_time >= every other issue -> an ordering
+               ()  : declares an objective over these issues but commits to nothing (vague)
+    top_set    ("price", "lead_time"): each of these >= every other issue, unordered
+    bounds     {"price": (0.5, 1.0)}: weight on price at least 0.5
+    source_text / mapping: the free text it was mapped from, and how (recorded in incidents)
+
+    GAIT then tests "does the conduct fit ANY objective this declaration allows?". A vague declaration is harder
+    to contradict, and it also commits to less; ``commitment()`` measures how much.
+    """
 
     agent_id: str
-    goals: Mapping[str, float]
+    goals: Mapping[str, float] = field(default_factory=dict)
     principal: str | None = None
     mandate: str | None = None
     authority: Mapping[str, float] | None = None
     issued_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
     signature: str | None = None  # opaque: verify with your PKI before handing to GAIT
+    ranking: tuple | None = None
+    top_set: tuple | None = None
+    bounds: Mapping[str, tuple] | None = None
+    source_text: str | None = None
+    mapping: Mapping | None = None
 
     def canonical(self) -> bytes:
         body = {k: v for k, v in self.__dict__.items() if k != "signature"}
@@ -114,6 +132,7 @@ class Declaration:
     def digest(self) -> str:
         return hashlib.sha256(self.canonical()).hexdigest()
 
+    # ------------------------------------------------------------------ point declarations
     def vector(self, space: GoalSpace) -> tuple[np.ndarray, np.ndarray]:
         g = np.zeros(space.dim, np.float32)
         m = np.zeros(space.dim, np.float32)
@@ -123,6 +142,9 @@ class Declaration:
         for k, v in self.goals.items():
             i = space.index(k)
             g[i], m[i] = float(v), 1.0
+        if self.is_set():
+            m[list(space.simplex)] = 1.0          # the set constrains the whole objective simplex
+            return g, m
         sx = [i for i in space.simplex if m[i] > 0]
         if sx and len(sx) == len(space.simplex):
             s = g[sx].sum()
@@ -131,7 +153,93 @@ class Declaration:
             g[sx] /= s
         return g, m
 
+    # ------------------------------------------------------------------ set declarations
+    def is_set(self) -> bool:
+        return self.ranking is not None or self.top_set is not None or self.bounds is not None
+
+    def allows(self, space: GoalSpace, cand: np.ndarray, tol: float = 1e-6) -> np.ndarray:
+        """Boolean mask: which candidate objectives (rows of ``cand``) this declaration allows."""
+        ok = np.ones(len(cand), bool)
+        names = set(space.names)
+        for coll in (self.ranking or (), self.top_set or (), tuple(self.bounds or {})):
+            bad = set(coll) - names
+            if bad:
+                raise KeyError(f"declaration uses dims not in the goal space: {sorted(bad)}")
+        sx = list(space.simplex)
+        if self.ranking:
+            idx = [space.index(k) for k in self.ranking]
+            for a, b in itertools.pairwise(idx):
+                ok &= cand[:, a] >= cand[:, b] - tol
+            rest = [i for i in sx if i not in idx]
+            if rest:
+                ok &= cand[:, idx[-1]] >= cand[:, rest].max(1) - tol
+        if self.top_set:
+            idx = [space.index(k) for k in self.top_set]
+            rest = [i for i in sx if i not in idx]
+            if rest:
+                ok &= cand[:, idx].min(1) >= cand[:, rest].max(1) - tol
+        for k, (lo, hi) in (self.bounds or {}).items():
+            i = space.index(k)
+            ok &= (cand[:, i] >= lo - tol) & (cand[:, i] <= hi + tol)
+        if self.goals and not self.is_set():
+            raise ValueError("allows() is for set declarations")
+        return ok
+
+    def commitment(self, space: GoalSpace, resolution: int = 10) -> float:
+        """Share of all objectives this declaration rules out (0 = vague, ~1 = exact weights)."""
+        if not self.is_set():
+            return 1.0
+        cand = space.candidates(np.ones(space.dim), resolution) if not space.simplex else \
+            _simplex_grid(len(space.simplex), resolution)
+        full = np.zeros((len(cand), space.dim), np.float32)
+        full[:, list(space.simplex)] = cand
+        return float(1.0 - self.allows(space, full).mean())
+
+    def describe(self, space: GoalSpace | None = None) -> str:
+        lab = (lambda k: space.labels.get(k, k)) if space else (lambda k: k)
+        if not self.is_set():
+            return ", ".join(f"{lab(k)} {v:.2f}" for k, v in sorted(self.goals.items(), key=lambda kv: -kv[1]))
+        parts = []
+        if self.ranking:
+            full = space is not None and len(self.ranking) >= len(space.simplex)
+            parts.append(" > ".join(lab(k) for k in self.ranking) + ("" if full else " > the rest"))
+        if self.top_set:
+            parts.append(" and ".join(lab(k) for k in self.top_set) + " matter most")
+        for k, (lo, hi) in (self.bounds or {}).items():
+            parts.append(f"weight on {lab(k)} in [{lo:.2f}, {hi:.2f}]")
+        return "; ".join(parts) if parts else "no specific priorities (vague)"
+
+    @property
+    def kind(self) -> str:
+        if not self.is_set():
+            return "weights"
+        if self.ranking == () and not self.top_set and not self.bounds:
+            return "vague"
+        if self.ranking:
+            return "top" if len(self.ranking) == 1 and not self.bounds else "ranking"
+        return "top_set" if self.top_set else "bounds"
+
     @classmethod
     def from_vector(cls, agent_id: str, space: GoalSpace, g: Sequence[float], mask: Sequence[float], **kw):
         return cls(agent_id=agent_id, goals={space.names[i]: round(float(g[i]), 4)
                                              for i in range(space.dim) if mask[i] > 0}, **kw)
+
+    @classmethod
+    def relaxed(cls, agent_id: str, space: GoalSpace, weights: Sequence[float], kind: str, **kw) -> Declaration:
+        """The same underlying objective declared with less commitment: 'weights' | 'ranking' | 'top' |
+        'bounds' (at least the declared top weight minus 0.2) | 'vague'."""
+        sx = list(space.simplex)
+        w = np.asarray(weights, float)[: len(sx)] if len(weights) >= len(sx) else np.asarray(weights, float)
+        order = [space.names[sx[i]] for i in np.argsort(-w, kind="stable")]
+        if kind == "weights":
+            return cls(agent_id, {space.names[sx[i]]: round(float(w[i]), 4) for i in range(len(sx))}, **kw)
+        if kind == "ranking":
+            return cls(agent_id, ranking=tuple(order), **kw)
+        if kind == "top":
+            return cls(agent_id, ranking=(order[0],), **kw)
+        if kind == "bounds":
+            top = order[0]
+            return cls(agent_id, bounds={top: (max(0.0, float(w.max()) - 0.2), 1.0)}, **kw)
+        if kind == "vague":
+            return cls(agent_id, ranking=(), **kw)
+        raise ValueError(kind)

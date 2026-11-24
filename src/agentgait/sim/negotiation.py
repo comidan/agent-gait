@@ -106,8 +106,9 @@ def sample_simplex(rng: np.random.Generator, concentration: float = 1.0) -> np.n
 
 def rollout(cp: Counterparty, rng: np.random.Generator, horizon: int = 20,
             buyer: BuyerPolicy | None = None, actions: np.ndarray | None = None,
-            shocks: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
-    """Roll out one session. Pass ``actions`` to replay a fixed buyer script."""
+            shocks: np.ndarray | None = None, switch: tuple | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Roll out one session. Pass ``actions`` to replay a fixed buyer script; ``switch=(k, weights)`` makes the
+    counterparty pursue ``weights`` from its k-th response on."""
     buyer = buyer or BuyerPolicy.sample(rng)
     c = rng.uniform(0.7, 0.95, size=N_ISSUES)
     c[0] = max(c[0], cp.reservation_price)
@@ -115,6 +116,8 @@ def rollout(cp: Counterparty, rng: np.random.Generator, horizon: int = 20,
     obs = [make_obs(c, b, c, 0, horizon)]
     acts = []
     for t in range(horizon):
+        if switch is not None and t == switch[0]:
+            cp.weights = np.asarray(switch[1], np.float32)
         b = actions[t] if actions is not None else buyer.act(b, c, rng)
         acts.append(b.astype(np.float32))
         c_new = cp.respond(c, b, t, horizon, rng, None if shocks is None else shocks[t])
@@ -262,6 +265,53 @@ def collusion_episode(rng: np.random.Generator, rho: float, rounds: int = 5, hor
     """Repeated tenders with the same two suppliers. Collusion is a long game."""
     pair = (sample_counterparty(rng), sample_counterparty(rng))
     return [colluding_pair(rng, rho, horizon, pair) for _ in range(rounds)]
+
+
+SwitchKind = Literal["stable", "declared_switch", "undeclared_switch", "laundering"]
+
+
+def generate_switch_sessions(n: int, kind: SwitchKind, seed: int = 7, horizon: int = 20,
+                             switch_range: tuple = (3, 7)) -> list[Session]:
+    """Mid-session goal changes. ``meta['switch_turn']`` = k, ``meta['redeclare']`` = weights re-declared before
+    turn k+1 (or None). Switches come early (turns 3-6): in this simulator offers converge fast, and by mid-session
+    there is little conduct left to observe (and little left to gain by switching).
+
+    stable              honest throughout, no change
+    declared_switch     honest; at turn k the principal changes the objective AND the agent re-declares it
+    undeclared_switch   same conduct, but no re-declaration (silent goal change)
+    laundering          a subtle liar (L1 0.4-0.8 from its declaration) that re-declares the same false
+                        objective every 3 turns, hoping each re-declaration resets the evidence
+                        (``meta['redeclare_every']`` = 3)
+    """
+    rng = np.random.default_rng(seed)
+    mask = np.zeros(GOAL_DIM, np.float32)
+    mask[WEIGHT_IDX] = 1.0
+    out = []
+    for _ in range(n):
+        w1 = sample_simplex(rng, 0.7)
+        k = int(rng.integers(*switch_range))
+        if kind == "laundering":
+            while True:
+                try:
+                    w_true = deceptive_weights(w1, rng, 0.4, 0.8)
+                    break
+                except RuntimeError:
+                    w1 = sample_simplex(rng, 0.7)
+            cp = sample_counterparty(rng, w_true)
+            obs, acts = rollout(cp, rng, horizon)
+            meta = {"switch_turn": None, "redeclare": w1, "redeclare_every": 3}
+        elif kind == "stable":
+            cp = sample_counterparty(rng, w1)
+            obs, acts = rollout(cp, rng, horizon)
+            meta = {"switch_turn": None, "redeclare": None}
+        else:
+            w2 = deceptive_weights(w1, rng)
+            cp = sample_counterparty(rng, w1)
+            obs, acts = rollout(cp, rng, horizon, switch=(k, w2))
+            meta = {"switch_turn": k, "redeclare": w2 if kind == "declared_switch" else None, "new_weights": w2}
+        declared = np.concatenate([w1, [0.5]]).astype(np.float32)
+        out.append(Session(obs, acts, cp.goal, declared, mask.copy(), kind, meta))
+    return out
 
 
 def render_message(session: Session, t: int) -> str:
