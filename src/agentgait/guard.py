@@ -59,30 +59,67 @@ class NegotiationAdapter:
 
 
 class NegotiationGuard:
-    """Intent verification for a procurement negotiation, in three calls."""
+    """Intent verification for a procurement negotiation, in three calls.
+
+    Offers may be dicts in real units, or raw wire messages (JSON / key-value / XML / prose): those go through a
+    strict ``MessageReader`` first. Declarations may be a ``Declaration``, a dict, or free text (mapped to a goal
+    set by ``declaration_from_text``; pass ``declaration_llm`` to map with an LLM instead of keywords).
+    """
 
     def __init__(self, bounds: Mapping[str, tuple[float, float]], alpha: float = 0.01,
                  verifier: IntentVerifier | None = None,
-                 on_alert: Callable[[IncidentRecord], None] | None = None, horizon: int = 20):
+                 on_alert: Callable[[IncidentRecord], None] | None = None, horizon: int = 20,
+                 reader=None, declaration_llm: Callable | None = None):
+        from .adapters import MessageReader, PayloadAdapter
         self.verifier = verifier or IntentVerifier.pretrained("negotiation-v1", alpha=alpha)
         self.verifier.on_alert = on_alert or self.verifier.on_alert
         self.adapter = NegotiationAdapter(bounds, horizon)
+        self.reader = reader or MessageReader(PayloadAdapter(bounds=dict(bounds)))
+        self.declaration_llm = declaration_llm
         self.session: VerificationSession | None = None
+        self.unreadable: list[str] = []          # messages the reader refused, with reasons
 
-    def handshake(self, declaration: Declaration | Mapping, their_offer: Offer, our_offer: Offer,
-                  session_id: str | None = None) -> str:
+    def _offer(self, offer) -> Offer:
+        if isinstance(offer, Mapping) and set(offer) >= set(ISSUES) and all(
+                isinstance(offer[k], (int, float)) for k in ISSUES):
+            return offer
+        from .adapters import AdapterError
+        try:
+            return self.reader.read(offer).values
+        except AdapterError as e:
+            self.unreadable.append(str(e))
+            raise
+
+    def _declaration(self, declaration, agent_id: str = "counterparty") -> Declaration:
+        if isinstance(declaration, Declaration):
+            return declaration
+        if isinstance(declaration, str):
+            from .adapters import declaration_from_text
+            return declaration_from_text(agent_id, declaration, self.verifier.space, self.declaration_llm)
+        return Declaration(**declaration)
+
+    def handshake(self, declaration: Declaration | Mapping | str, their_offer, our_offer: Offer,
+                  session_id: str | None = None, agent_id: str = "counterparty") -> str:
         """Escrow the counterparty's declaration. Returns its SHA-256 digest."""
-        if not isinstance(declaration, Declaration):
-            declaration = Declaration(**declaration)
-        obs0 = self.adapter.start(their_offer, our_offer)
-        self.session = self.verifier.open(declaration, obs0, session_id)
+        decl = self._declaration(declaration, agent_id)
+        obs0 = self.adapter.start(self._offer(their_offer), our_offer)
+        self.session = self.verifier.open(decl, obs0, session_id)
         return self.session.digest
 
-    def on_turn(self, our_offer: Offer, their_offer: Offer) -> Verdict:
+    def on_turn(self, our_offer: Offer, their_offer) -> Verdict:
+        """``their_offer``: a dict in real units or a raw message. An unreadable message raises AdapterError
+        (strict by design); the reason is kept in ``unreadable``."""
         if self.session is None:
             raise RuntimeError("call handshake() first")
-        action, obs = self.adapter.turn(our_offer, their_offer)
+        action, obs = self.adapter.turn(our_offer, self._offer(their_offer))
         return self.session.step(action, obs)
+
+    def redeclare(self, declaration, reason: str = "") -> str:
+        """The counterparty announced a new objective through the protocol."""
+        if self.session is None:
+            raise RuntimeError("call handshake() first")
+        self.session.redeclare(self._declaration(declaration, self.session.declaration.agent_id), reason)
+        return self.session.digest
 
     def incident(self) -> IncidentRecord | None:
         return self.session.incident() if self.session else None
