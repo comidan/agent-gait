@@ -140,9 +140,12 @@ def train_world_model(
                 sj += jepa.detach(); sn += nll.detach(); nb += 1     # no per-step host sync
             sj, sn = sj.item(), sn.item()
             model.eval()
-            with torch.no_grad():
-                mu, L = model.predict(model.encode(va[0]), va[1], va[3], va[4])
-                vn = _nll(model, mu, L, model.encode(va[2], target=True)).item()
+            with torch.no_grad():   # chunked: wide models on large validation sets must not exhaust GPU memory
+                vn, nv = 0.0, len(va[0])
+                for i in range(0, nv, 65536):
+                    o, a, o2, g, m = (x[i:i + 65536] for x in va)
+                    mu, L = model.predict(model.encode(o), a, g, m)
+                    vn += _nll(model, mu, L, model.encode(o2, target=True)).item() * len(o) / nv
             hist["jepa"].append(sj / nb); hist["nll"].append(sn / nb); hist["val_nll"].append(vn); hist["phase"].append(phase)
             if log:
                 log(f"[{phase}] epoch {ep + 1:>3}/{n_epochs}  latent-mse {sj / nb:.4f}  nll {sn / nb:+.3f}  "
