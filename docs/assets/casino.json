@@ -1,0 +1,377 @@
+{
+ "alpha": 0.05,
+ "aggregate": {
+  "GAIT, empirical threshold": {
+   "false_alarms": [
+    0.06222388330053902,
+    0.028609050358592143
+   ],
+   "caught_swap": [
+    0.08802084848060857,
+    0.038288780861860466
+   ],
+   "caught_flip": [
+    0.3267733691896606,
+    0.04234327160324891
+   ],
+   "auroc_swap": [
+    0.5869948613656746,
+    0.012791350236742823
+   ],
+   "auroc_flip": [
+    0.792451151898385,
+    0.013390042301440174
+   ]
+  },
+  "GAIT (world model)": {
+   "false_alarms": [
+    0.0014586786644565474,
+    0.0019429369765303665
+   ],
+   "caught_swap": [
+    0.0014586786644565474,
+    0.0019429369765303665
+   ],
+   "caught_flip": [
+    0.02625742600626329,
+    0.03290419519867165
+   ],
+   "auroc_swap": [
+    0.5869948613656746,
+    0.012791350236742823
+   ],
+   "auroc_flip": [
+    0.792451151898385,
+    0.013390042301440174
+   ]
+  },
+  "Asked-for rule (offers, no world model)": {
+   "false_alarms": [
+    0.03454438779019368,
+    0.005686160097167295
+   ],
+   "caught_swap": [
+    0.09727393071217494,
+    0.007360601372393204
+   ],
+   "caught_flip": [
+    0.30448719339383973,
+    0.024267945507717156
+   ],
+   "auroc_swap": [
+    0.688283284369949,
+    0.02160500911845246
+   ],
+   "auroc_flip": [
+    0.8119193320378418,
+    0.01300253162952493
+   ]
+  },
+  "Final-deal rule": {
+   "false_alarms": [
+    0.03503101727624922,
+    0.004330626339515955
+   ],
+   "caught_swap": [
+    0.11381084798590516,
+    0.007886660887877086
+   ],
+   "caught_flip": [
+    0.3268387921430477,
+    0.024282092291312854
+   ],
+   "auroc_swap": [
+    0.6720850116240333,
+    0.022318714894034142
+   ],
+   "auroc_flip": [
+    0.7929507965717126,
+    0.015401520572136727
+   ]
+  },
+  "Stated-need rule (chat keywords)": {
+   "false_alarms": [
+    0.020948421100750892,
+    0.026217369461613783
+   ],
+   "caught_swap": [
+    0.059945726651463284,
+    0.07397052674094633
+   ],
+   "caught_flip": [
+    0.09645075387009745,
+    0.09335175370168622
+   ],
+   "auroc_swap": [
+    0.6425699384451817,
+    0.02305295517098734
+   ],
+   "auroc_flip": [
+    0.6888336252233274,
+    0.016050460155440052
+   ]
+  }
+ },
+ "runs": [
+  {
+   "seed": 0,
+   "n_test": 410,
+   "tau": 0.175,
+   "rows": [
+    {
+     "method": "GAIT, empirical threshold",
+     "false_alarms": 0.05121951219512195,
+     "caught_swap": 0.1024390243902439,
+     "caught_flip": 0.32682926829268294,
+     "auroc_swap": 0.601513979773944,
+     "auroc_flip": 0.7861005353955979,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "GAIT (world model)",
+     "false_alarms": 0.0024390243902439024,
+     "caught_swap": 0.0024390243902439024,
+     "caught_flip": 0.03414634146341464,
+     "auroc_swap": 0.601513979773944,
+     "auroc_flip": 0.7861005353955979,
+     "note": "threshold from theory"
+    },
+    {
+     "method": "Asked-for rule (offers, no world model)",
+     "false_alarms": 0.03902439024390244,
+     "caught_swap": 0.10975609756097561,
+     "caught_flip": 0.28536585365853656,
+     "auroc_swap": 0.6882421177870315,
+     "auroc_flip": 0.7942891136228435,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Final-deal rule",
+     "false_alarms": 0.041463414634146344,
+     "caught_swap": 0.12682926829268293,
+     "caught_flip": 0.3,
+     "auroc_swap": 0.6767965496728138,
+     "auroc_flip": 0.7707941701368233,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Stated-need rule (chat keywords)",
+     "false_alarms": 0.07317073170731707,
+     "caught_swap": 0.2073170731707317,
+     "caught_flip": 0.28292682926829266,
+     "auroc_swap": 0.614741225461035,
+     "auroc_flip": 0.6779476502082094,
+     "note": "threshold on calibration"
+    }
+   ]
+  },
+  {
+   "seed": 1,
+   "n_test": 413,
+   "tau": 0.15,
+   "rows": [
+    {
+     "method": "GAIT, empirical threshold",
+     "false_alarms": 0.053268765133171914,
+     "caught_swap": 0.07263922518159806,
+     "caught_flip": 0.3220338983050847,
+     "auroc_swap": 0.5665478486712122,
+     "auroc_flip": 0.8050407752874204,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "GAIT (world model)",
+     "false_alarms": 0.0,
+     "caught_swap": 0.0,
+     "caught_flip": 0.0,
+     "auroc_swap": 0.5665478486712122,
+     "auroc_flip": 0.8050407752874204,
+     "note": "threshold from theory"
+    },
+    {
+     "method": "Asked-for rule (offers, no world model)",
+     "false_alarms": 0.026634382566585957,
+     "caught_swap": 0.09927360774818401,
+     "caught_flip": 0.3026634382566586,
+     "auroc_swap": 0.7071830168436234,
+     "auroc_flip": 0.8294883595495078,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Final-deal rule",
+     "false_alarms": 0.029055690072639227,
+     "caught_swap": 0.11138014527845036,
+     "caught_flip": 0.3389830508474576,
+     "auroc_swap": 0.6859745909280115,
+     "auroc_flip": 0.8112992396039139,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Stated-need rule (chat keywords)",
+     "false_alarms": 0.007263922518159807,
+     "caught_swap": 0.021791767554479417,
+     "caught_flip": 0.04600484261501211,
+     "auroc_swap": 0.6327732471902866,
+     "auroc_flip": 0.6701071120778102,
+     "note": "threshold on calibration"
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "n_test": 409,
+   "tau": 0.225,
+   "rows": [
+    {
+     "method": "GAIT, empirical threshold",
+     "false_alarms": 0.044009779951100246,
+     "caught_swap": 0.06356968215158924,
+     "caught_flip": 0.27383863080684595,
+     "auroc_swap": 0.5829442674302521,
+     "auroc_flip": 0.7939305719119326,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "GAIT (world model)",
+     "false_alarms": 0.0,
+     "caught_swap": 0.0,
+     "caught_flip": 0.007334963325183374,
+     "auroc_swap": 0.5829442674302521,
+     "auroc_flip": 0.7939305719119326,
+     "note": "threshold from theory"
+    },
+    {
+     "method": "Asked-for rule (offers, no world model)",
+     "false_alarms": 0.03667481662591687,
+     "caught_swap": 0.08801955990220049,
+     "caught_flip": 0.3251833740831296,
+     "auroc_swap": 0.6584429791787472,
+     "auroc_flip": 0.813110873320939,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Final-deal rule",
+     "false_alarms": 0.03667481662591687,
+     "caught_swap": 0.10268948655256724,
+     "caught_flip": 0.3422982885085575,
+     "auroc_swap": 0.6385572778737574,
+     "auroc_flip": 0.792462981450374,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Stated-need rule (chat keywords)",
+     "false_alarms": 0.004889975550122249,
+     "caught_swap": 0.03178484107579462,
+     "caught_flip": 0.05623471882640587,
+     "auroc_swap": 0.6432649254846635,
+     "auroc_flip": 0.6864258343744956,
+     "note": "threshold on calibration"
+    }
+   ]
+  },
+  {
+   "seed": 3,
+   "n_test": 412,
+   "tau": 0.15,
+   "rows": [
+    {
+     "method": "GAIT, empirical threshold",
+     "false_alarms": 0.043689320388349516,
+     "caught_swap": 0.04611650485436893,
+     "caught_flip": 0.308252427184466,
+     "auroc_swap": 0.5841414129512678,
+     "auroc_flip": 0.8068355877085494,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "GAIT (world model)",
+     "false_alarms": 0.0,
+     "caught_swap": 0.0,
+     "caught_flip": 0.0024271844660194173,
+     "auroc_swap": 0.5841414129512678,
+     "auroc_flip": 0.8068355877085494,
+     "note": "threshold from theory"
+    },
+    {
+     "method": "Asked-for rule (offers, no world model)",
+     "false_alarms": 0.0412621359223301,
+     "caught_swap": 0.0970873786407767,
+     "caught_flip": 0.33737864077669905,
+     "auroc_swap": 0.671125341691017,
+     "auroc_flip": 0.8219318503157697,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Final-deal rule",
+     "false_alarms": 0.03640776699029126,
+     "caught_swap": 0.11650485436893204,
+     "caught_flip": 0.3567961165048544,
+     "auroc_swap": 0.6567448628522953,
+     "auroc_flip": 0.8083083938165708,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Stated-need rule (chat keywords)",
+     "false_alarms": 0.007281553398058253,
+     "caught_swap": 0.012135922330097087,
+     "caught_flip": 0.043689320388349516,
+     "auroc_swap": 0.6375365255914789,
+     "auroc_flip": 0.6925870722971063,
+     "note": "threshold on calibration"
+    }
+   ]
+  },
+  {
+   "seed": 4,
+   "n_test": 412,
+   "tau": 0.25,
+   "rows": [
+    {
+     "method": "GAIT, empirical threshold",
+     "false_alarms": 0.11893203883495146,
+     "caught_swap": 0.1553398058252427,
+     "caught_flip": 0.4029126213592233,
+     "auroc_swap": 0.5998267980016967,
+     "auroc_flip": 0.7703482891884249,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "GAIT (world model)",
+     "false_alarms": 0.0048543689320388345,
+     "caught_swap": 0.0048543689320388345,
+     "caught_flip": 0.08737864077669903,
+     "auroc_swap": 0.5998267980016967,
+     "auroc_flip": 0.7703482891884249,
+     "note": "threshold from theory"
+    },
+    {
+     "method": "Asked-for rule (offers, no world model)",
+     "false_alarms": 0.02912621359223301,
+     "caught_swap": 0.09223300970873786,
+     "caught_flip": 0.27184466019417475,
+     "auroc_swap": 0.716422966349326,
+     "auroc_flip": 0.800776463380149,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Final-deal rule",
+     "false_alarms": 0.03155339805825243,
+     "caught_swap": 0.11165048543689321,
+     "caught_flip": 0.2961165048543689,
+     "auroc_swap": 0.7023517767932888,
+     "auroc_flip": 0.7818891978508813,
+     "note": "threshold on calibration"
+    },
+    {
+     "method": "Stated-need rule (chat keywords)",
+     "false_alarms": 0.012135922330097087,
+     "caught_swap": 0.02669902912621359,
+     "caught_flip": 0.05339805825242718,
+     "auroc_swap": 0.6845337684984447,
+     "auroc_flip": 0.7171004571590159,
+     "note": "threshold on calibration"
+    }
+   ]
+  }
+ ]
+}
