@@ -27,6 +27,7 @@ dev = ["pytest>=8", "ruff>=0.5", "scikit-learn>=1.3", "matplotlib>=3.8"]
 notebook = ["matplotlib>=3.8", "jupyter", "scipy"]
 bench = ["scikit-learn>=1.3", "matplotlib>=3.8"]
 llm = ["transformers>=4.45", "accelerate", "pandas"]  # + `pip install --no-deps llamafirewall` for AlignmentCheck
+anac = ["negmas>=0.11"]   # GPL-2.0+: only for the ANAC benchmark (agentgait.sim.anac), never imported by the core
 
 [project.scripts]
 gait = "agentgait.cli:main"

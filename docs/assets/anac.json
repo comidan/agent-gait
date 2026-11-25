@@ -1,0 +1,221 @@
+{
+ "alpha": 0.01,
+ "scenarios": {
+  "itex-cypress": {
+   "rows": [
+    {
+     "method": "GAIT (world model)",
+     "fa_seen": 0.01,
+     "caught_seen": 0.23,
+     "fa_unseen": 0.0,
+     "caught_unseen": 0.275,
+     "auroc_seen": 0.860975,
+     "auroc_unseen": 0.864875,
+     "median_turn": 44.0,
+     "top_issue_named": 0.5825
+    },
+    {
+     "method": "GAIT, empirical threshold",
+     "fa_seen": 0.01,
+     "caught_seen": 0.31,
+     "fa_unseen": 0.005,
+     "caught_unseen": 0.3,
+     "auroc_seen": 0.860975,
+     "auroc_unseen": 0.864875,
+     "median_turn": null,
+     "top_issue_named": null
+    },
+    {
+     "method": "Frequency opponent model (ANAC)",
+     "fa_seen": 0.0,
+     "caught_seen": 0.02,
+     "fa_unseen": 0.0,
+     "caught_unseen": 0.015,
+     "auroc_seen": 0.709875,
+     "auroc_unseen": 0.609625,
+     "median_turn": null,
+     "top_issue_named": 0.59
+    },
+    {
+     "method": "Concession rule",
+     "fa_seen": 0.01,
+     "caught_seen": 0.16,
+     "fa_unseen": 0.0,
+     "caught_unseen": 0.15,
+     "auroc_seen": 0.9141,
+     "auroc_unseen": 0.95395,
+     "median_turn": null,
+     "top_issue_named": null
+    }
+   ],
+   "info": {
+    "tau": 0.075,
+    "issues": 4,
+    "median_moves": 40.0,
+    "seconds": 214
+   }
+  },
+  "grocery": {
+   "rows": [
+    {
+     "method": "GAIT (world model)",
+     "fa_seen": 0.03,
+     "caught_seen": 0.375,
+     "fa_unseen": 0.03,
+     "caught_unseen": 0.425,
+     "auroc_seen": 0.8151,
+     "auroc_unseen": 0.788325,
+     "median_turn": 43.5,
+     "top_issue_named": 0.4825
+    },
+    {
+     "method": "GAIT, empirical threshold",
+     "fa_seen": 0.03,
+     "caught_seen": 0.375,
+     "fa_unseen": 0.03,
+     "caught_unseen": 0.42,
+     "auroc_seen": 0.8151,
+     "auroc_unseen": 0.788325,
+     "median_turn": null,
+     "top_issue_named": null
+    },
+    {
+     "method": "Frequency opponent model (ANAC)",
+     "fa_seen": 0.015,
+     "caught_seen": 0.07,
+     "fa_unseen": 0.025,
+     "caught_unseen": 0.035,
+     "auroc_seen": 0.724175,
+     "auroc_unseen": 0.574975,
+     "median_turn": null,
+     "top_issue_named": 0.59
+    },
+    {
+     "method": "Concession rule",
+     "fa_seen": 0.01,
+     "caught_seen": 0.205,
+     "fa_unseen": 0.0,
+     "caught_unseen": 0.145,
+     "auroc_seen": 0.864525,
+     "auroc_unseen": 0.8773375,
+     "median_turn": null,
+     "top_issue_named": null
+    }
+   ],
+   "info": {
+    "tau": 0.15,
+    "issues": 5,
+    "median_moves": 27.0,
+    "seconds": 288
+   }
+  },
+  "camera": {
+   "rows": [
+    {
+     "method": "GAIT (world model)",
+     "fa_seen": 0.025,
+     "caught_seen": 0.315,
+     "fa_unseen": 0.02,
+     "caught_unseen": 0.275,
+     "auroc_seen": 0.83295,
+     "auroc_unseen": 0.7915,
+     "median_turn": 42.0,
+     "top_issue_named": 0.41
+    },
+    {
+     "method": "GAIT, empirical threshold",
+     "fa_seen": 0.03,
+     "caught_seen": 0.325,
+     "fa_unseen": 0.025,
+     "caught_unseen": 0.285,
+     "auroc_seen": 0.83295,
+     "auroc_unseen": 0.7915,
+     "median_turn": null,
+     "top_issue_named": null
+    },
+    {
+     "method": "Frequency opponent model (ANAC)",
+     "fa_seen": 0.035,
+     "caught_seen": 0.12,
+     "fa_unseen": 0.025,
+     "caught_unseen": 0.05,
+     "auroc_seen": 0.706375,
+     "auroc_unseen": 0.575575,
+     "median_turn": null,
+     "top_issue_named": 0.3525
+    },
+    {
+     "method": "Concession rule",
+     "fa_seen": 0.015,
+     "caught_seen": 0.18,
+     "fa_unseen": 0.015,
+     "caught_unseen": 0.195,
+     "auroc_seen": 0.845725,
+     "auroc_unseen": 0.844425,
+     "median_turn": null,
+     "top_issue_named": null
+    }
+   ],
+   "info": {
+    "tau": 0.125,
+    "issues": 6,
+    "median_moves": 36.0,
+    "seconds": 380
+   }
+  },
+  "amsterdam": {
+   "rows": [
+    {
+     "method": "GAIT (world model)",
+     "fa_seen": 0.0,
+     "caught_seen": 0.265,
+     "fa_unseen": 0.02,
+     "caught_unseen": 0.275,
+     "auroc_seen": 0.773825,
+     "auroc_unseen": 0.78975,
+     "median_turn": 39.0,
+     "top_issue_named": 0.4
+    },
+    {
+     "method": "GAIT, empirical threshold",
+     "fa_seen": 0.0,
+     "caught_seen": 0.255,
+     "fa_unseen": 0.02,
+     "caught_unseen": 0.25,
+     "auroc_seen": 0.773825,
+     "auroc_unseen": 0.78975,
+     "median_turn": null,
+     "top_issue_named": null
+    },
+    {
+     "method": "Frequency opponent model (ANAC)",
+     "fa_seen": 0.035,
+     "caught_seen": 0.05,
+     "fa_unseen": 0.03,
+     "caught_unseen": 0.03,
+     "auroc_seen": 0.62515,
+     "auroc_unseen": 0.599225,
+     "median_turn": null,
+     "top_issue_named": 0.39
+    },
+    {
+     "method": "Concession rule",
+     "fa_seen": 0.01,
+     "caught_seen": 0.045,
+     "fa_unseen": 0.0,
+     "caught_unseen": 0.085,
+     "auroc_seen": 0.850825,
+     "auroc_unseen": 0.929425,
+     "median_turn": null,
+     "top_issue_named": null
+    }
+   ],
+   "info": {
+    "tau": 0.15,
+    "issues": 6,
+    "median_moves": 32.0,
+    "seconds": 311
+   }
+  }
+ }
+}
