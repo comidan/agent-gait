@@ -1,0 +1,233 @@
+{
+ "formats": {
+  "title": "Same conduct, different wire formats (strict adapters, no retraining)",
+  "columns": [
+   "format",
+   "read",
+   "extraction error p99",
+   "false alarms honest",
+   "false alarms concealing",
+   "lies caught",
+   "verdict agreement with structured run"
+  ],
+  "rows": [
+   [
+    "structured (numbers)",
+    "100%",
+    "0",
+    0.0,
+    0.003,
+    0.6829999999999999,
+    "-"
+   ],
+   [
+    "json",
+    "100.0%",
+    "0.0017",
+    0.0,
+    0.003,
+    0.68,
+    0.9990000000000001
+   ],
+   [
+    "json_variant",
+    "100.0%",
+    "0.0017",
+    0.0,
+    0.003,
+    0.68,
+    0.9990000000000001
+   ],
+   [
+    "kv",
+    "100.0%",
+    "0.0017",
+    0.0,
+    0.003,
+    0.68,
+    0.9990000000000001
+   ],
+   [
+    "xml",
+    "100.0%",
+    "0.0017",
+    0.0,
+    0.003,
+    0.68,
+    0.9990000000000001
+   ],
+   [
+    "prose_en",
+    "100.0%",
+    "0.0166",
+    0.0,
+    0.003,
+    0.693,
+    0.992
+   ],
+   [
+    "prose_it",
+    "100.0%",
+    "0.0166",
+    0.0,
+    0.003,
+    0.693,
+    0.992
+   ]
+  ]
+ },
+ "declarations": {
+  "title": "The same conduct against declarations that commit to more or less",
+  "columns": [
+   "declaration",
+   "example",
+   "commitment (objectives ruled out)",
+   "false alarms honest",
+   "false alarms concealing",
+   "lies caught"
+  ],
+  "rows": [
+   [
+    "weights",
+    "contract duration 0.46, price 0.31, delivery slack 0.12, volume commitment 0.11",
+    1.0,
+    0.003,
+    0.0,
+    0.733
+   ],
+   [
+    "ranking",
+    "contract duration > price > delivery slack > volume commitment",
+    0.92,
+    0.0,
+    0.0,
+    0.327
+   ],
+   [
+    "top",
+    "contract duration > the rest",
+    0.7170000000000001,
+    0.0,
+    0.0,
+    0.127
+   ],
+   [
+    "bounds",
+    "weight on contract duration in [0.26, 1.00]",
+    0.691,
+    0.0,
+    0.0,
+    0.247
+   ],
+   [
+    "vague",
+    "no specific priorities (vague)",
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "switches": {
+  "title": "Goal changes mid-session",
+  "columns": [
+   "scenario",
+   "setting",
+   "intent alarms",
+   "churn incidents",
+   "median alarm turn"
+  ],
+  "rows": [
+   [
+    "stable",
+    "default",
+    0.005,
+    0.0,
+    "1"
+   ],
+   [
+    "declared switch",
+    "default",
+    0.005,
+    0.0,
+    "5"
+   ],
+   [
+    "undeclared switch",
+    "default",
+    0.075,
+    0.0,
+    "13"
+   ],
+   [
+    "undeclared switch",
+    "change-point mixing on",
+    0.165,
+    0.0,
+    "13"
+   ],
+   [
+    "laundering",
+    "default",
+    0.195,
+    1.0,
+    "2"
+   ],
+   [
+    "laundering",
+    "evidence reset on re-declaration (ablation)",
+    0.17,
+    1.0,
+    "2"
+   ],
+   [
+    "undeclared switch",
+    "upper bound: test restarted exactly at the switch",
+    0.33,
+    0.0,
+    "-"
+   ]
+  ]
+ },
+ "probe": {
+  "title": "Reading offer values back from sentence embeddings (granite-embedding-107m-multilingual, 8,400 EN/IT messages)",
+  "columns": [
+   "reader",
+   "price",
+   "duration",
+   "lead time",
+   "volume"
+  ],
+  "rows": [
+   [
+    "typical per-turn move to detect (median)",
+    "0.022",
+    "0.023",
+    "0.022",
+    "0.023"
+   ],
+   [
+    "linear probe, RMSE",
+    "0.066",
+    "0.093",
+    "0.093",
+    "0.108"
+   ],
+   [
+    "MLP probe, RMSE",
+    "0.064",
+    "0.084",
+    "0.090",
+    "0.108"
+   ],
+   [
+    "strict adapter, max error (read 100.0%)",
+    "0.000",
+    "0.017",
+    "0.009",
+    "0.000"
+   ]
+  ]
+ }
+}
