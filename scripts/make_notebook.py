@@ -51,7 +51,7 @@ md(r"""
 code(r"""
 import os, sys, glob, subprocess
 IN_COLAB = "google.colab" in sys.modules
-GIT_URL = ""   # a clone URL (e.g. "https://github.com/<you>/gait.git"), or "" to upload a zip of the repo instead
+GIT_URL = "https://github.com/comidan/agent-gait.git"   # or "" to upload a zip of the repo instead
 if IN_COLAB and not os.path.exists("/content/gait/src/agentgait"):
     cloned = bool(GIT_URL) and subprocess.run(["git", "clone", "-q", "--depth", "1", GIT_URL, "/content/gait"]).returncode == 0
     if not cloned:

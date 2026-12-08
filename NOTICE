@@ -1,0 +1,21 @@
+agent-gait (GAIT: intent verification for AI agents)
+Copyright 2026 Daniele Comi
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Patent notice
+-------------
+The methods implemented here are the subject of a patent application filed by the author.
+The Apache License 2.0 (section 3) grants every user a patent licence covering the use of
+this software as distributed; that licence ends for anyone who brings patent litigation
+alleging that the software infringes a patent.
+
+Third-party material used at run time (downloaded on demand, not redistributed here)
+---------------------------------------------------------------------------------------
+* CaSiNo corpus (Chawla et al., NAACL 2021), CC BY 4.0
+  https://github.com/kushalchawla/CaSiNo
+* GENIUS / ANAC negotiation scenarios, fetched from the NegMAS repository
+  https://github.com/yasserfarouk/negmas (NegMAS itself is GPL-2.0-or-later and is an
+  optional dependency used only by the ANAC benchmark; it is never imported by the core library)
+* LlamaFirewall AlignmentCheck prompts (Meta, MIT), read from the installed `llamafirewall`
+  package by the optional LLM baselines

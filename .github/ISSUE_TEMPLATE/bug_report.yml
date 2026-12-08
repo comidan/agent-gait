@@ -1,0 +1,27 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Security problems (a way to evade detection, forge evidence or crash the verifier) go to **Security → Report a vulnerability**, not here."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal script to reproduce
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: "Output of: python -c \"import agentgait, torch, sys; print(agentgait.__version__, torch.__version__, sys.version)\""
+    validations:
+      required: true

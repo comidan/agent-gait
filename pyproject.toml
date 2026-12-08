@@ -8,7 +8,8 @@ dynamic = ["version"]
 description = "Intent verification for AI agents: goal-conditioned JEPA world models + anytime-valid tests that catch agents whose conduct contradicts what they declared."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { file = "LICENSE" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Daniele Comi" }]
 keywords = ["ai-agents", "agent-security", "world-models", "jepa", "a2a", "mcp",
             "trustworthy-ai", "e-values", "sequential-testing", "multi-agent"]
@@ -16,7 +17,13 @@ classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
   "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Typing :: Typed",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Security",
 ]
@@ -33,8 +40,10 @@ anac = ["negmas>=0.11"]   # GPL-2.0+: only for the ANAC benchmark (agentgait.sim
 gait = "agentgait.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/<you>/gait"
-Issues = "https://github.com/<you>/gait/issues"
+Homepage = "https://github.com/comidan/agent-gait"
+Documentation = "https://comidan.github.io/agent-gait"
+Issues = "https://github.com/comidan/agent-gait/issues"
+Changelog = "https://github.com/comidan/agent-gait/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
 path = "src/agentgait/__init__.py"

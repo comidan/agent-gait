@@ -1,0 +1,18 @@
+name: Feature or domain request
+description: A new protocol or domain, an integration, a baseline, or an improvement
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [New domain pack, Integration (agent framework / protocol), New baseline for the benchmark, Statistics / model, Docs, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need, and in which setting?
+      description: For a domain, describe the conduct you can observe (state, moves) and the objectives agents declare.
+    validations:
+      required: true
