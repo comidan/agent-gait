@@ -424,7 +424,9 @@ class LLMExtractor:
         """Every value must come from a number stated in the message (digits or a number word), up to the usual
         unit or currency conversion for that issue. Plausible numbers the message never stated are refused."""
         nums = set()
-        for tok in re.findall(r"\d[\d.,'\u2009\u202f ]*\d(?:\s*[kK]\b)?|\d", message):
+        # a separator joins digits only as thousands grouping ("12 000", "1,234.5"); "0.31, 99.95" is two numbers
+        grouped = r"\d{1,3}(?:[,.'\u2009\u202f ]\d{3})+(?:[.,]\d+)?"
+        for tok in re.findall(rf"(?:{grouped}|\d+(?:[.,]\d+)?)(?:\s*[kK]\b)?", message):
             for allow in (False, True):
                 try:
                     nums.add(parse_number(tok.strip(), allow_thousands_ambiguity=allow))
@@ -434,7 +436,10 @@ class LLMExtractor:
         nums |= {v for w, v in self._WORDS.items() if re.search(rf"\b{w}\b", low)}
         for issue, v in rep.values.items():
             spec = self.adapter.schema.issue(issue)
-            if not any(abs(v - n * f) <= max(0.006 * abs(v), 0.51) for n in nums for f in self._factors(spec)):
+            # tolerance on the issue's own scale (0.25% of its range), plus FX rounding for currencies
+            lo, hi = self.adapter.bounds[issue]
+            tol = 0.0025 * abs(hi - lo) + (0.006 * abs(v) if spec.currency else 0.0)
+            if not any(abs(v - n * f) <= tol for n in nums for f in self._factors(spec)):
                 raise AdapterError(f"LLM value {issue}={v} is not stated in the message")
 
     def parse(self, text: str) -> ParseReport:
