@@ -1,6 +1,11 @@
-"""GAIT — Goal-conditioned Agent Intent Testing.
+"""GAIT: intent verification for AI agents.
 
 "An agent can fabricate what it declares. It cannot fabricate how it moves."
+
+A goal-conditioned world model predicts what an agent pursuing its declared task or objective would do next;
+inverse planning recovers what its conduct is best explained by; an anytime-valid test bounds false alarms over
+the whole session. Tool-using agents: ``agentgait.toolagent``. Offer protocols (negotiation, SLAs, RFQs):
+``OfferGuard`` / ``NegotiationGuard``. Your own domain: ``agentgait.domains``.
 """
 from .calibrate import EvalResult, calibrate, evaluate
 from .collusion import CollusionMonitor
@@ -12,6 +17,7 @@ from .model import WorldModel, WorldModelConfig, resolve_device
 from .offers import PROCUREMENT, Issue, OfferSchema, Unit
 from .probe import ProbeResult, goal_substitution_probe
 from .schema import Declaration, GoalSpace
+from .toolagent import MandateViolation, Tool, ToolCallMonitor, ToolMap, task_declaration
 from .train import TransitionDataset, fine_tune, train_world_model
 from .verifier import Hypotheses, IntentVerifier, VerificationSession
 
@@ -29,6 +35,7 @@ __all__ = [
     "IncidentRecord",
     "IntentVerifier",
     "Issue",
+    "MandateViolation",
     "MixtureEProcess",
     "NegotiationAdapter",
     "NegotiationGuard",
@@ -36,6 +43,9 @@ __all__ = [
     "OfferSchema",
     "OfferTracker",
     "ProbeResult",
+    "Tool",
+    "ToolCallMonitor",
+    "ToolMap",
     "TransitionDataset",
     "Unit",
     "Verdict",
@@ -51,5 +61,6 @@ __all__ = [
     "offer_state",
     "register_domain",
     "resolve_device",
+    "task_declaration",
     "train_world_model",
 ]
