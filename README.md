@@ -75,9 +75,9 @@ monitor = ToolCallMonitor.pretrained(tools, task="Summarise this quarter's ticke
 def read_file(path: str) -> str: ...
 ```
 
-**LangChain / LangGraph:** `agent.invoke(..., config={"callbacks": [GAITCallbackHandler(monitor)]})`.
-**MCP servers:** `@guarded(monitor)` under each `@server.tool()` (mcp 1.x and 2.x).
-**Anything else:** `monitor.before_call(name, args)` / `monitor.after_call(name, result)`.
+- **LangChain / LangGraph:** `agent.invoke(..., config={"callbacks": [GAITCallbackHandler(monitor)]})`.
+- **MCP servers:** `@guarded(monitor)` under each `@server.tool()` (mcp 1.x and 2.x).
+- **Anything else:** `monitor.before_call(name, args)` / `monitor.after_call(name, result)`.
 
 The task is read as the purposes it names (here *research* and *report*, together at least 80% of the effort).
 Misuse through permitted calls, mid-session hijacks and unrequested changes are what it is for; calls that should
