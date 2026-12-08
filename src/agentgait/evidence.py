@@ -39,13 +39,20 @@ class MixtureEProcess:
     spread uniformly. A weighted mixture of test martingales (each worth 1 before it starts) is a test
     martingale, so Ville's bound still holds; the dominant component's start is the suspected switch turn.
 
+    ``signal_share``: spend the change-point prior where a switch is likely. At each turn a new test starts with
+    weight ``remaining * signal_share`` if ``update(..., signal=True)`` (e.g. the last result carried untrusted
+    content, where prompt injections come from) and ``remaining * base_share`` otherwise. The weights are fixed
+    before the move they score and never exceed the prior mass left, so the mixture is still a test martingale,
+    for sessions of any length.
+
     The running posterior pi_t over alternatives is the inverse-planning track; its argmax / mean is g*.
     """
 
     def __init__(self, n_alternatives: int, n_null: int = 1, alpha: float = 0.01,
                  prior: np.ndarray | None = None, initial_log_evidence: float = 0.0,
                  initial_max: float = 0.0, t0: int = 0, share: float = 0.0,
-                 change_points: bool = False, start_prior: float = 0.5, horizon: int = 50):
+                 change_points: bool = False, start_prior: float = 0.5, horizon: int = 50,
+                 signal_share: float | None = None, base_share: float = 0.02):
         """``initial_log_evidence``: wealth carried over from a previous segment (re-declaration). Multiplying
         successive segments' test martingales keeps a test martingale, so the session-level bound still holds
         and evidence cannot be laundered by re-declaring."""
@@ -57,6 +64,7 @@ class MixtureEProcess:
         # a predictable mixture, so the test-martingale property is unchanged.
         self.share = float(share)
         self.change_points, self.horizon = change_points, horizon
+        self.signal_share, self.base_share = signal_share, base_share
         p0 = start_prior if change_points else 1.0
         self.per_start = (1.0 - p0) / horizon if change_points else 0.0
         self.remaining = 1.0 - p0                       # prior mass of components not started yet (worth 1 each)
@@ -103,14 +111,22 @@ class MixtureEProcess:
         """Turn at which the conduct started to diverge, according to the dominant component."""
         return self.comp_start[self._best]
 
-    def update(self, logp_alternatives: np.ndarray, logp_null) -> float:
-        if self.change_points and 0 < self._t_local <= self.horizon and self.per_start > 0:
-            self.comp_logw = np.append(self.comp_logw, math.log(self.per_start))
+    def _start_weight(self, signal: bool) -> float:
+        if not self.change_points or self._t_local == 0:
+            return 0.0
+        if self.signal_share is not None:
+            return self.remaining * (self.signal_share if signal else self.base_share)
+        return self.per_start if self._t_local <= self.horizon else 0.0
+
+    def update(self, logp_alternatives: np.ndarray, logp_null, signal: bool = False) -> float:
+        w = min(self._start_weight(signal), self.remaining)
+        if w > 1e-300:
+            self.comp_logw = np.append(self.comp_logw, math.log(w))
             self.comp_start.append(self.t)
             self.comp_post = np.vstack([self.comp_post, self.log_prior[None]])
             self.comp_num = np.append(self.comp_num, 0.0)
             self.comp_null = np.vstack([self.comp_null, np.zeros((1, self.J))])
-            self.remaining = max(0.0, self.remaining - self.per_start)
+            self.remaining = max(0.0, self.remaining - w)
         joint = self.comp_post + np.asarray(logp_alternatives, float)[None]
         m = joint.max(1, keepdims=True)
         log_pred = (m + np.log(np.exp(joint - m).sum(1, keepdims=True)))[:, 0]

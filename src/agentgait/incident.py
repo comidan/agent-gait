@@ -56,6 +56,7 @@ class IncidentRecord:
     declaration_commitment: float = 1.0                # share of objectives the declaration rules out
     declaration_history: list = field(default_factory=list)
     distance_to_declared: float | None = None          # L1 from g* to the nearest objective the declaration allows
+    suspected_start: int | None = None                 # change-point test: turn at which the conduct began to diverge
     created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
     schema: str = "gait.incident/v2"
 

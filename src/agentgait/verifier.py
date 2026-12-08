@@ -4,7 +4,6 @@ from __future__ import annotations
 import time
 import uuid
 from collections.abc import Callable, Iterable
-from importlib import resources
 
 import numpy as np
 import torch
@@ -31,13 +30,29 @@ class IntentVerifier:
                         evidence. Set False only for ablations: undeclared dims are then
                         pinned to the goal space's defaults under the null.
     on_alert            callback(IncidentRecord) -> None, fired once per session
+    robust              epsilon-contamination of the predictive density (0 = off). Under every hypothesis, each
+                        step's likelihood mixes (1 - robust) of the goal-conditioned density with ``robust`` of the
+                        goal-marginal one (the same model given no goal). A single rare move (an honest agent's
+                        slip, a move the model has seldom seen) can then carry only bounded evidence, so
+                        calibration needs far less tempering; persistent deviation still accumulates. Useful when
+                        moves are discrete choices (tool calls).
+    change_point_horizon
+                        with ``change_points``: the turns over which the change-point prior is spread uniformly.
+                        Match it to your typical session length; a switch after it is seen only by the tests
+                        already running, with less power.
+    change_point_signal index of an action feature that marks a likely goal switch (e.g. "the last result carried
+                        untrusted content"); the change-point prior is then spent there first (``signal_share`` of
+                        what is left at a signalled turn, ``base_share`` otherwise), for sessions of any length.
+                        Not for agents whose inputs are untrusted at almost every turn (a support agent reading
+                        tickets): every signal spends the budget, and the uniform prior does better.
     """
 
     def __init__(self, model: WorldModel, space: GoalSpace, alpha: float = 0.01, resolution: int = 5,
                  nuisance_resolution: int = 5, restrict_to_declared: bool = True, null_resolution: int = 10,
                  max_redeclarations: int = 3, switch_share: float = 0.0, change_points: bool = False,
                  on_alert: Callable[[IncidentRecord], None] | None = None,
-                 control_action: str = "halt"):
+                 control_action: str = "halt", robust: float = 0.0, change_point_horizon: int = 50,
+                 change_point_signal: int | None = None, signal_share: float = 0.3, base_share: float = 0.02):
         self.model = model.eval()
         self.space = space
         self.alpha = alpha
@@ -50,15 +65,34 @@ class IntentVerifier:
         self.restrict = restrict_to_declared
         self.on_alert = on_alert
         self.control_action = control_action
+        if not 0.0 <= robust < 1.0:
+            raise ValueError("robust must be in [0, 1)")
+        self.robust = float(robust)
+        self.change_point_horizon = int(change_point_horizon)
+        self.change_point_signal = change_point_signal
+        self.signal_share, self.base_share = signal_share, base_share
+
+    def eprocess(self, n_alt: int, n_null: int, **kw) -> MixtureEProcess:
+        """The evidence process with this verifier's settings."""
+        return MixtureEProcess(n_alt, n_null, alpha=self.alpha, share=self.switch_share,
+                               change_points=self.change_points,
+                               signal_share=self.signal_share if self.change_point_signal is not None else None,
+                               base_share=self.base_share, horizon=self.change_point_horizon, **kw)
+
+    def signals(self, actions) -> np.ndarray | None:
+        """Per-turn switch signals from a session's actions (None without ``change_point_signal``)."""
+        if self.change_point_signal is None:
+            return None
+        return np.asarray(actions)[:, self.change_point_signal] > 0.5
 
     @classmethod
     def pretrained(cls, name: str = "negotiation-v1", device: str = "cpu", **kw) -> IntentVerifier:
-        """Load a bundled checkpoint. ``negotiation-v1``: 4-issue procurement negotiation."""
-        from .domains import DOMAINS
-        path = resources.files("agentgait") / "assets" / f"{name}.pt"
-        with resources.as_file(path) as p:
-            model = WorldModel.load(str(p), device=device)
-        return cls(model, DOMAINS[name], **kw)
+        """Load a registered domain pack's pretrained world model (``agentgait.domains``): bundled
+        ``negotiation-v1`` and ``toolagent-v1``, or any pack installed through the ``agentgait.domains``
+        entry point."""
+        from .domains import get_domain
+        pack = get_domain(name)
+        return cls(pack.load_model(device=device), pack.space, **{**pack.extra.get("verifier", {}), **kw})
 
     def open(self, declaration: Declaration, initial_obs: np.ndarray,
              session_id: str | None = None) -> VerificationSession:
@@ -66,6 +100,13 @@ class IntentVerifier:
 
     def hypotheses(self, declaration: Declaration) -> Hypotheses:
         return Hypotheses.build(self, declaration)
+
+
+def contaminate(lp: np.ndarray, lp_marginal: np.ndarray, eps: float) -> np.ndarray:
+    """log((1 - eps) p + eps p_marginal), elementwise, from untempered log-densities."""
+    if eps <= 0:
+        return lp
+    return np.logaddexp(np.log1p(-eps) + lp, np.log(eps) + lp_marginal)
 
 
 class Hypotheses:
@@ -133,8 +174,7 @@ class VerificationSession:
         self.session_id = session_id
         self.declarations: list[dict] = []           # escrow log: every declaration and when it took effect
         self._install(declaration, turn=0, reason="handshake")
-        self.eproc = MixtureEProcess(len(self.h.alt_g), len(self.h.null_g), alpha=verifier.alpha,
-                                     share=verifier.switch_share, change_points=verifier.change_points)
+        self.eproc = verifier.eprocess(len(self.h.alt_g), len(self.h.null_g))
         self._obs = torch.as_tensor(np.asarray(initial_obs, np.float32))[None]
         self.history: list[Verdict] = []
         self.last_residual: np.ndarray | None = None
@@ -162,7 +202,14 @@ class VerificationSession:
         m = self.v.model
         lp_null = m.log_prob(self._obs, a, o2, self.h.null_g, self.h.null_m).numpy()  # track 1: forward
         lp_alt = m.log_prob(self._obs, a, o2, self.h.alt_g, self.h.alt_m).numpy()     # track 2: inverse
-        lam = self.eproc.update(lp_alt.astype(np.float64), lp_null.astype(np.float64))
+        if self.v.robust > 0:
+            zero = torch.zeros(1, self.space.dim)
+            lp_m = m.log_prob(self._obs, a, o2, zero, zero).numpy()                   # goal-marginal
+            tau = max(float(m.temperature), 1e-6)
+            lp_null, lp_alt = (contaminate(x / tau, lp_m / tau, self.v.robust) * tau for x in (lp_null, lp_alt))
+        sig = self.v.change_point_signal
+        lam = self.eproc.update(lp_alt.astype(np.float64), lp_null.astype(np.float64),
+                                signal=bool(sig is not None and float(np.asarray(action).reshape(-1)[sig]) > 0.5))
         j = int(np.argmax(self.eproc.null_ll))      # best-fitting declared objective / private style under H0
         self.last_residual = m.residual(self._obs, a, o2, self.h.null_g[j:j + 1], self.h.null_m[j:j + 1])[0].numpy()
         self._obs = o2
@@ -193,14 +240,13 @@ class VerificationSession:
         turn = self.eproc.t
         self._install(declaration, turn=turn, reason=reason or "redeclared")
         prev = self.eproc
-        self.eproc = MixtureEProcess(len(self.h.alt_g), len(self.h.null_g), alpha=self.v.alpha,
+        self.eproc = self.v.eprocess(len(self.h.alt_g), len(self.h.null_g),
                                      initial_log_evidence=prev.log_evidence if carry_evidence else 0.0,
-                                     initial_max=prev.max_log_evidence if carry_evidence else 0.0, t0=prev.t,
-                                     share=self.v.switch_share, change_points=self.v.change_points)
+                                     initial_max=prev.max_log_evidence if carry_evidence else 0.0, t0=prev.t)
         n_re = len(self.declarations) - 1
         if n_re > self.v.max_redeclarations:
             inc = self._base_incident(kind="declaration_churn", turn=turn,
-                                      summary=(f"Counterparty '{declaration.agent_id}' re-declared its objective "
+                                      summary=(f"Agent '{declaration.agent_id}' re-declared its objective "
                                                f"{n_re} times (limit {self.v.max_redeclarations})."),
                                       control_action="escalate")
             self._emit(inc)
@@ -238,11 +284,12 @@ class VerificationSession:
             kind=kind, declaration_kind=self.declaration.kind,
             declaration_description=self.declaration.describe(self.space),
             declaration_commitment=self.declarations[-1]["commitment"],
-            declaration_history=list(self.declarations), **kw)
+            declaration_history=list(self.declarations),
+            suspected_start=self.eproc.suspected_start if self.v.change_points else None, **kw)
 
     def _make_incident(self, v: Verdict) -> IncidentRecord:
         lab = lambda n: self.space.labels.get(n, n)
-        who = f"Counterparty '{self.declaration.agent_id}'"
+        who = f"Agent '{self.declaration.agent_id}'"
         recovered = dict(v.recovered_goal)
         top_r = max(recovered, key=recovered.get) if recovered else None
         if self.declaration.is_set():
@@ -268,7 +315,7 @@ class VerificationSession:
                        f"{declared[top_r]:.2f}).")
         else:
             worst = max(div, key=lambda k: abs(div[k]))
-            summary = (f"{who} conduct contradicts its declared objective mix; largest gap on {lab(worst)} "
+            summary = (f"The conduct of {who[0].lower() + who[1:]} contradicts its declared objective mix; largest gap on {lab(worst)} "
                        f"({div[worst]:+.2f}).")
         return self._base_incident("intent_divergence", v.turn, summary, self.v.control_action,
                                    declared_goal=declared, recovered_goal=recovered, map_mass=round(v.map_mass, 4),

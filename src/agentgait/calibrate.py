@@ -21,14 +21,14 @@ import torch
 
 from .evidence import MixtureEProcess
 from .schema import Declaration, GoalSpace
-from .verifier import Hypotheses, IntentVerifier
+from .verifier import Hypotheses, IntentVerifier, contaminate
 
 
 def _default_chunk(model) -> int:
     """Rows (session x turn x hypothesis) per predictor call. On an accelerator, 512k rows at width 192
     (~2-3 GB peak activations), shrunk in proportion to width so wide models fit a 16 GB T4 too."""
     rows = 1 << 19 if model.device.type in ("cuda", "mps") else 1 << 17
-    return max(4096, int(rows * 192 / max(192, model.cfg.hidden)))
+    return max(4096, int(rows * 192 / max(192, model.cfg.hidden) / max(1, model.cfg.components)))
 
 
 def _pad(x: torch.Tensor, n: int) -> torch.Tensor:
@@ -37,8 +37,13 @@ def _pad(x: torch.Tensor, n: int) -> torch.Tensor:
 
 
 def _decl(verifier, s, declarations, i):
+    """The declaration a session is tested against: an explicit one, else the session's own
+    (``meta['declaration']``), else its declared weights."""
     if declarations is not None and declarations[i] is not None:
         return declarations[i]
+    own = (getattr(s, "meta", None) or {}).get("declaration")
+    if own is not None:
+        return own
     return Declaration.from_vector("cal", verifier.space, s.declared_goal, s.declared_mask)
 
 
@@ -77,7 +82,13 @@ def _batch_logps(verifier: IntentVerifier, sessions: Sequence, chunk_rows: int |
                     null_g = torch.stack([_pad(h.null_g, J) for h in ch])[:, None].expand(S, T, J, -1)
                     null_m = torch.stack([_pad(h.null_m, J) for h in ch])[:, None].expand(S, T, J, -1)
                     lp_null = m._log_prob(o[:, :-1, None], a[:, :, None], o[:, 1:, None], null_g, null_m)
+                    if verifier.robust > 0:      # goal-marginal density for the contamination (no goal given)
+                        zero = torch.zeros(S, T, 1, verifier.space.dim, device=m.device)
+                        lp_m = m._log_prob(o[:, :-1, None], a[:, :, None], o[:, 1:, None], zero, zero)
                 lp_alt, lp_null = lp_alt.double().cpu().numpy(), lp_null.double().cpu().numpy()
+                if verifier.robust > 0:
+                    lp_m = lp_m.double().cpu().numpy()
+                    lp_alt, lp_null = (contaminate(x, lp_m, verifier.robust) for x in (lp_alt, lp_null))
                 for k, i in enumerate(cidx):
                     out[i] = (lp_alt[k], lp_null[k][:, :len(ch[k].null_g)], ch[k])
     finally:
@@ -91,11 +102,17 @@ def _session_logps(verifier: IntentVerifier, session) -> tuple[np.ndarray, np.nd
 
 
 def _trace(lp_alt: np.ndarray, lp_null: np.ndarray, tau: float, alpha: float, share: float = 0.0,
-           change_points: bool = False):
-    ep = MixtureEProcess(lp_alt.shape[1], lp_null.shape[1], alpha, share=share, change_points=change_points)
+           change_points: bool = False, signals=None, verifier: IntentVerifier | None = None):
+    """Run the evidence process over one session's per-step log-likelihoods. With ``verifier`` its settings are
+    used (and ``signals`` are the per-turn switch signals, see ``IntentVerifier.signals``)."""
+    if verifier is not None:
+        ep = verifier.eprocess(lp_alt.shape[1], lp_null.shape[1])
+    else:
+        ep = MixtureEProcess(lp_alt.shape[1], lp_null.shape[1], alpha, share=share, change_points=change_points)
     lams, trace, post_hist = [], [], []
     for t in range(len(lp_null)):
-        lams.append(ep.update(tau * lp_alt[t], tau * lp_null[t]))
+        lams.append(ep.update(tau * lp_alt[t], tau * lp_null[t],
+                              signal=bool(signals[t]) if signals is not None else False))
         trace.append(ep.log_evidence)
         post_hist.append(ep.posterior)
     return np.array(lams), np.array(trace), ep, post_hist
@@ -110,11 +127,12 @@ def calibrate(verifier: IntentVerifier, null_sessions: Sequence, grid: Sequence[
     level, leaving headroom for sampling error in the calibration split."""
     grid = sorted(grid or np.round(np.linspace(0.05, 1.0, 39), 3), reverse=True)
     cache = _batch_logps(verifier, null_sessions, declarations=declarations)
+    sigs = [verifier.signals(s.actions) for s in null_sessions]
     chosen = grid[-1]
     for tau in grid:
         lams, sups = [], []
-        for c, d, _ in cache:
-            lam, trace, _, _ = _trace(c, d, tau, verifier.alpha, verifier.switch_share, verifier.change_points)
+        for (c, d, _), sg in zip(cache, sigs):
+            lam, trace, _, _ = _trace(c, d, tau, verifier.alpha, signals=sg, verifier=verifier)
             lams.append(lam)
             sups.append(max(0.0, trace.max()))
         evals = np.exp(np.clip(np.concatenate(lams), -50, 50))
@@ -151,7 +169,8 @@ def evaluate(verifier: IntentVerifier, sessions: Sequence, kind: str | None = No
     sx = list(space.simplex)
     alarms, turns, correct, traces = 0, [], [], []
     for s, (lp_a, lp_n, h) in zip(sessions, _batch_logps(verifier, sessions, declarations=declarations)):
-        _, trace, ep, post_hist = _trace(lp_a, lp_n, tau, verifier.alpha, verifier.switch_share, verifier.change_points)
+        _, trace, ep, post_hist = _trace(lp_a, lp_n, tau, verifier.alpha, signals=verifier.signals(s.actions),
+                                         verifier=verifier)
         traces.append(trace)
         hit = np.nonzero(trace >= ep.threshold)[0]
         if len(hit):

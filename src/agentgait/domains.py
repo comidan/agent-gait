@@ -163,4 +163,6 @@ TOOLAGENT = GoalSpace(
 register_domain(DomainPack(
     "toolagent-v1", TOOLAGENT, checkpoint=("agentgait", "assets/toolagent-v1.pt"),
     description="Tool-using agents (any framework): research, build, report, collect, transfer.",
-    extra={"simulator": "agentgait.sim.toolagent"}))
+    # hijacks start mid-session: change-point mixture over ~32 calls (sessions in the simulator have 25)
+    extra={"simulator": "agentgait.sim.toolagent",
+           "verifier": {"change_points": True, "change_point_horizon": 32, "resolution": 4, "robust": 0.05}}))

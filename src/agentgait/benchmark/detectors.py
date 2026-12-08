@@ -104,8 +104,8 @@ class GAITDetector(Detector):
         hit = self._cache.get(id(sessions))
         if hit is not None and hit[0] is sessions and hit[1] == tau:
             return hit[2]
-        out = np.stack([_trace(lp_a, lp_n, tau, self.v.alpha, self.v.switch_share, self.v.change_points)[1]
-                        for lp_a, lp_n, _ in _batch_logps(self.v, sessions)])
+        out = np.stack([_trace(lp_a, lp_n, tau, self.v.alpha, signals=self.v.signals(s.actions), verifier=self.v)[1]
+                        for s, (lp_a, lp_n, _) in zip(sessions, _batch_logps(self.v, sessions))])
         self._cache[id(sessions)] = (sessions, tau, out)
         return out
 

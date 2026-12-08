@@ -90,3 +90,40 @@ def test_collusion_monitor_pairs():
         r = [common + 0.5 * rng.normal(size=8), common + 0.5 * rng.normal(size=8), rng.normal(size=8)]
         mon.update(r)
     assert mon.flagged == [(0, 1)]
+
+
+def test_contamination_bounds_single_step_evidence():
+    from agentgait.verifier import contaminate
+    lp_null, lp_alt, lp_marg = np.array([-60.0]), np.array([-1.0]), np.array([-3.0])
+    raw = float(lp_alt[0] - lp_null[0])                                   # 59 nats from one move
+    robust = float(contaminate(lp_alt, lp_marg, 0.05)[0] - contaminate(lp_null, lp_marg, 0.05)[0])
+    # bounded by log((1 - eps) p_alt / (eps p_marg) + 1) = log(0.95 e^2 / 0.05 + 1) ~ 4.95 nats
+    assert raw > 50 and robust < 5
+    assert np.allclose(contaminate(lp_alt, lp_marg, 0.0), lp_alt)
+
+
+def test_signal_weighted_change_points_keep_the_bound_and_find_the_switch():
+    """Spending the change-point prior on signalled turns keeps Ville's bound under the null (signals arrive at
+    random, as untrusted content does), and finds a switch that follows a signal faster than a uniform prior."""
+    rng = np.random.default_rng(6)
+    mus = np.linspace(-1, 1, 9)
+    alarms = 0
+    for _ in range(800):
+        ep = MixtureEProcess(len(mus), alpha=0.05, change_points=True, signal_share=0.3, base_share=0.02)
+        for _ in range(40):
+            x = rng.normal()
+            ep.update(_gauss_logp(x, mus), _gauss_logp(x, 0.0), signal=rng.random() < 0.2)
+        alarms += ep.triggered
+    assert alarms / 800 <= 0.05
+    late = {"uniform": [], "signal": []}
+    for _ in range(150):
+        xs = np.r_[rng.normal(size=15), rng.normal(0.8, size=10)]        # switch right after a signal at turn 15
+        for name, kw in (("uniform", {}), ("signal", {"signal_share": 0.3, "base_share": 0.02})):
+            ep = MixtureEProcess(len(mus), alpha=0.01, change_points=True, horizon=25, **kw)
+            hit = None
+            for t, x in enumerate(xs):
+                ep.update(_gauss_logp(x, mus), _gauss_logp(x, 0.0), signal=(t == 15))
+                if hit is None and ep.log_evidence >= ep.threshold:
+                    hit = t
+            late[name].append(hit is not None)
+    assert np.mean(late["signal"]) > np.mean(late["uniform"])
