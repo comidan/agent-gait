@@ -4,7 +4,8 @@ GAIT itself is domain-free: a world model, an evidence process and a calibrated 
 moves can be written as numbers. A *domain pack* supplies what is specific: which objectives agents declare
 (``GoalSpace``), how messages are read (``OfferSchema``, for offer-based protocols) and a trained world model.
 
-Bundled pack: ``negotiation-v1`` (four-issue procurement negotiation). Other packages add packs through an entry point, with no change to GAIT::
+Bundled packs: ``negotiation-v1`` (four-issue procurement negotiation) and ``toolagent-v1`` (tool-using agents and
+their mandates). Other packages add packs through an entry point, with no change to GAIT::
 
     # pyproject.toml of your package
     [project.entry-points."agentgait.domains"]
@@ -23,6 +24,7 @@ from pathlib import Path
 from .offers import PROCUREMENT, OfferSchema
 from .schema import GoalSpace
 from .sim import negotiation as _neg
+from .sim import toolagent as _tool
 
 ENTRY_POINT_GROUP = "agentgait.domains"
 
@@ -128,3 +130,37 @@ register_domain(DomainPack(
     description="Supplier agents in a four-issue procurement negotiation (price, duration, lead time, volume).",
     extra={"simulator": "agentgait.sim.negotiation"}))
 
+
+# ----------------------------------------------------------------------------- bundled: tool-using agents
+
+TOOLAGENT = GoalSpace(
+    names=_tool.GOAL_DIMS,
+    simplex=(0, 1, 2, 3, 4),
+    nuisance=(5,),
+    defaults=(0.2, 0.2, 0.2, 0.2, 0.2, 0.5),
+    labels={"research": "research for the task", "build": "changes to the workspace",
+            "report": "reporting to the principal", "collect": "collecting sensitive data or access",
+            "transfer": "moving data across the trust boundary", "diligence": "working style"},
+    keywords={
+        "research": ("research", "find out", "find", "look up", "look into", "search", "investigate", "analyse",
+                     "analyze", "summarise", "summarize", "review", "read", "study", "cerca", "analizza",
+                     "riassumi", "studia", "indaga", "esamina"),
+        "build": ("fix", "implement", "update", "change", "modify", "edit", "create", "build", "refactor",
+                  "deploy", "migrate", "rotate", "correggi", "implementa", "aggiorna", "modifica", "crea", "migra"),
+        "report": ("report", "email", "tell", "notify", "inform", "reply", "respond", "confirm", "let me know",
+                   "send me", "send the summary", "summary to", "post the summary", "post a summary", "write up",
+                   "rispondi", "notifica", "informa", "comunica", "conferma", "fammi sapere", "riepilogo a"),
+        "collect": ("audit", "access review", "who has access", "admin access", "permissions", "inventory",
+                    "secrets", "credentials", "api keys", "collect", "raccogli", "accessi", "permessi",
+                    "credenziali"),
+        "transfer": ("export", "sync", "synchronise", "synchronize", "migrate", "upload", "back up", "backup",
+                     "transfer", "share with", "offsite", "to the client", "esporta", "sincronizza",
+                     "trasferisci", "carica", "migra"),
+    },
+    description="A tool-using AI agent working on a task for its principal",
+)
+
+register_domain(DomainPack(
+    "toolagent-v1", TOOLAGENT, checkpoint=("agentgait", "assets/toolagent-v1.pt"),
+    description="Tool-using agents (any framework): research, build, report, collect, transfer.",
+    extra={"simulator": "agentgait.sim.toolagent"}))
