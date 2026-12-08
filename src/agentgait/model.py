@@ -1,13 +1,17 @@
 """Goal-conditioned JEPA world model.
 
     o_t --Enc--> z_t ----\
-    a_t ------------------+--> Pred --> (mu, L) : Student-t over z_{t+1}
+    a_t ------------------+--> Pred --> (w_k, mu_k, L_k) : mixture of Student-t over z_{t+1}
     (g, m) --GoalEmb-----/
 
 * Prediction happens in latent space (JEPA): targets come from an EMA target encoder
   with stop-gradient; VICReg variance/covariance terms prevent collapse.
 * The predictor is probabilistic (full-covariance multivariate Student-t) so every forecast yields a
   log-likelihood, which is what the sequential test consumes. Energy E = -log p.
+* ``components`` > 1 makes it a mixture of Student-t. One component suits continuous moves (a concession); when a
+  move is a discrete choice (which tool to call) the next latent is multimodal, a single component can only
+  widen to cover every mode, and the goal barely changes the density of what was observed. With a mixture each
+  component can take one kind of move and the goal sets how likely each is.
 * Goal conditioning is *masked*: the embedder sees (g * m, m). Training with random
   masks makes p(z' | z, a, g_declared, m) the calibrated marginal over every
   undeclared dimension. This is the declared-dimension restriction:
@@ -41,6 +45,7 @@ class WorldModelConfig:
     # (others are replaced by the mask token), so the predicted latent is "how it moved",
     # not things we already know such as our own action or the turn counter. None = all.
     target_features: list | None = None
+    components: int = 1     # mixture components of the predictive density (> 1 for discrete-choice domains)
 
 
 def resolve_device(device: str | torch.device | None = "auto") -> torch.device:
@@ -107,9 +112,10 @@ class WorldModel(nn.Module):
         self.encoder = Encoder(cfg.obs_dim, cfg.hidden, cfg.latent_dim)
         self.target_encoder = copy.deepcopy(self.encoder).requires_grad_(False)
         self.goal_embedder = _mlp(2 * cfg.goal_dim, 64, cfg.goal_emb, layers=1)
-        d = cfg.latent_dim
+        d, k = cfg.latent_dim, cfg.components
         self.register_buffer("_tril", torch.tril_indices(d, d), persistent=False)  # moves with .to(device)
-        self.predictor = FiLMPredictor(d + cfg.act_dim, cfg.goal_emb, cfg.hidden, d + d * (d + 1) // 2)
+        self._per = d + d * (d + 1) // 2
+        self.predictor = FiLMPredictor(d + cfg.act_dim, cfg.goal_emb, cfg.hidden, k * self._per + (k if k > 1 else 0))
         self.register_buffer("obs_mean", torch.zeros(cfg.obs_dim))
         self.register_buffer("obs_std", torch.ones(cfg.obs_dim))
         self.register_buffer("act_mean", torch.zeros(cfg.act_dim))
@@ -132,19 +138,39 @@ class WorldModel(nn.Module):
     def embed_goal(self, g: torch.Tensor, m: torch.Tensor) -> torch.Tensor:
         return self.goal_embedder(torch.cat([g * m, m], dim=-1))
 
-    def predict(self, z: torch.Tensor, a: torch.Tensor, g: torch.Tensor, m: torch.Tensor):
-        """Returns (mu, L): mean and Cholesky factor of a full-covariance Gaussian over z_{t+1}.
-        Full covariance matters: residual noise in latent space is low-rank and correlated,
-        and a diagonal model would be overconfident (inflated likelihood ratios)."""
-        d = self.cfg.latent_dim
+    def predict_density(self, z: torch.Tensor, a: torch.Tensor, g: torch.Tensor, m: torch.Tensor):
+        """The predictive density over z_{t+1}: component means (..., K, d), Cholesky factors of their scales
+        (..., K, d, d) and log mixture weights (..., K). Full covariance matters: residual noise in latent space
+        is low-rank and correlated, and a diagonal model would be overconfident (inflated likelihood ratios)."""
+        d, k = self.cfg.latent_dim, self.cfg.components
         a = (a - self.act_mean) / self.act_std
         out = self.predictor(torch.cat([z, a], dim=-1), self.embed_goal(g, m))
+        if k > 1:
+            logw = torch.log_softmax(out[..., k * self._per:], dim=-1)
+            out = out[..., :k * self._per]
+        else:
+            logw = torch.zeros(*out.shape[:-1], 1, dtype=out.dtype, device=out.device)
+        out = out.reshape(*out.shape[:-1], k, self._per)
         delta, tril = out[..., :d], out[..., d:]
         L = torch.zeros(*out.shape[:-1], d, d, dtype=out.dtype, device=out.device)
         L[..., self._tril[0], self._tril[1]] = tril
         diag = torch.nn.functional.softplus(torch.diagonal(L, dim1=-2, dim2=-1)) + self.cfg.min_std
         L = torch.tril(L, -1) + torch.diag_embed(diag)
-        return z + delta, L
+        return z.unsqueeze(-2) + delta, L, logw
+
+    def predict(self, z: torch.Tensor, a: torch.Tensor, g: torch.Tensor, m: torch.Tensor):
+        """(mean, L): the predicted next latent (mixture mean) and, with one component, its scale's Cholesky
+        factor (with several, the factor of the most likely component)."""
+        mu, L, logw = self.predict_density(z, a, g, m)
+        if self.cfg.components == 1:
+            return mu[..., 0, :], L[..., 0, :, :]
+        mean = (logw.exp().unsqueeze(-1) * mu).sum(-2)
+        k = logw.argmax(-1)
+        return mean, torch.take_along_dim(L, k[..., None, None, None], dim=-3).squeeze(-3)
+
+    def mixture_logp(self, x: torch.Tensor, mu: torch.Tensor, L: torch.Tensor, logw: torch.Tensor) -> torch.Tensor:
+        """log p(x) under the mixture from ``predict_density``; ``x`` (..., d)."""
+        return torch.logsumexp(logw + self.density_logp(x.unsqueeze(-2), mu, L), dim=-1)
 
     def density_logp(self, x: torch.Tensor, mu: torch.Tensor, L: torch.Tensor) -> torch.Tensor:
         """Multivariate Student-t log-density with location mu and scale L L^T.
@@ -179,8 +205,8 @@ class WorldModel(nn.Module):
     def _log_prob(self, o, a, o_next, g, m) -> torch.Tensor:
         z = self.encode(o)
         z_next = self.encode(o_next, target=True)
-        mu, L = self.predict(z.expand(*g.shape[:-1], -1), a.expand(*g.shape[:-1], -1), g, m)
-        return self.density_logp(z_next.expand_as(mu), mu, L) * self.temperature
+        mu, L, logw = self.predict_density(z.expand(*g.shape[:-1], -1), a.expand(*g.shape[:-1], -1), g, m)
+        return self.mixture_logp(z_next.expand(*g.shape[:-1], -1), mu, L, logw) * self.temperature
 
     @torch.no_grad()
     def residual(self, o, a, o_next, g, m) -> torch.Tensor:
