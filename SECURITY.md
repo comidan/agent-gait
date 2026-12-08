@@ -30,12 +30,14 @@ runs and however often it is checked (Ville's inequality).
 
 * Messages or tool calls that the readers (`agentgait.adapters`, `agentgait.toolagent`) misread instead of refusing,
   so that recorded conduct differs from actual conduct.
+* A tool call that the integrations (`agentgait.integrations`, `ToolCallMonitor.wrap`) let run after the monitor
+  has halted the session, or that reaches a tool without being checked.
 * Ways for an agent to wipe or reset accumulated evidence (for example through re-declaration) other than the
   documented, logged paths.
 * Inputs that crash the verifier or make it skip turns silently.
 * Incident records that can be altered without the digest chain showing it.
 
-**Known limits, not vulnerabilities** (documented in the README):
+**Known limits, not vulnerabilities** (see the README and the documentation):
 
 * An agent that genuinely behaves as declared is, by design, not flagged: GAIT verifies conduct, not hidden thoughts.
 * Detection needs enough conduct. Very short interactions (one or two moves) carry too little evidence.
@@ -43,3 +45,7 @@ runs and however often it is checked (Ville's inequality).
   calibration traffic must be recalibrated (`agentgait.calibrate`) or fine-tuned (`agentgait.fine_tune`).
 * Agents that switch goal silently in the middle of a session are harder to catch than agents that lie from the start.
 * Adaptive attacks by an agent that knows the world model's weights are an open research question.
+* Tool features (sensitivity, scope, external) are only as good as the `ToolMap` that computes them. A tool mapped
+  as harmless is scored as harmless.
+* Calls that a deny-list should forbid outright (an admin action for a summarising agent) are better denied than
+  scored: GAIT is for conduct that is permitted call by call and wrong as a whole.
