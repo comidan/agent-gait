@@ -1,15 +1,130 @@
-"""Built-in goal spaces for bundled checkpoints."""
+"""Domain packs: a goal space, optionally an offer schema, and pretrained weights, registered by name.
+
+GAIT itself is domain-free: a world model, an evidence process and a calibrated test that work on any protocol whose
+moves can be written as numbers. A *domain pack* supplies what is specific: which objectives agents declare
+(``GoalSpace``), how messages are read (``OfferSchema``, for offer-based protocols) and a trained world model.
+
+Bundled pack: ``negotiation-v1`` (four-issue procurement negotiation). Other packages add packs through an entry point, with no change to GAIT::
+
+    # pyproject.toml of your package
+    [project.entry-points."agentgait.domains"]
+    claims-v1 = "my_package.gait_pack:PACK"       # a DomainPack, or a function returning one
+
+    # anywhere
+    IntentVerifier.pretrained("claims-v1")
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from importlib import resources
+from pathlib import Path
+
+from .offers import PROCUREMENT, OfferSchema
 from .schema import GoalSpace
-from .sim.negotiation import GOAL_DIMS
+from .sim import negotiation as _neg
+
+ENTRY_POINT_GROUP = "agentgait.domains"
+
+
+@dataclass(frozen=True)
+class DomainPack:
+    """Everything domain-specific GAIT needs to verify agents in one setting.
+
+    name        registry key, conventionally ``<domain>-v<N>``
+    space       the objectives agents declare (+ private style dims)
+    checkpoint  pretrained world model: a file path, or ``(package, resource)`` for weights shipped in a package
+    schema      for offer-based protocols: issues, units and field names of the messages (``agentgait.offers``)
+    description one line for ``agentgait domains``
+    extra       optional: ``simulator`` (module with ``generate_training_sessions``, ``generate_eval_sessions``,
+                ``EVAL_KINDS``, ``TRAIN_CONFIG``), ``verifier`` (default ``IntentVerifier`` settings for this domain)
+    """
+
+    name: str
+    space: GoalSpace
+    checkpoint: str | tuple[str, str] | None = None
+    schema: OfferSchema | None = None
+    description: str = ""
+    extra: dict = field(default_factory=dict)
+
+    def load_model(self, device: str = "cpu"):
+        from .model import WorldModel
+        if self.checkpoint is None:
+            raise ValueError(f"domain {self.name!r} ships no pretrained weights: train one with train_world_model")
+        if isinstance(self.checkpoint, tuple):
+            package, resource = self.checkpoint
+            with resources.as_file(resources.files(package) / resource) as p:
+                return WorldModel.load(str(p), device=device)
+        return WorldModel.load(str(Path(self.checkpoint).expanduser()), device=device)
+
+
+_REGISTRY: dict[str, DomainPack] = {}
+DOMAINS: dict[str, GoalSpace] = {}      # name -> goal space, kept for backward compatibility
+_entry_points_loaded = False
+
+
+def register_domain(pack: DomainPack, *, replace: bool = False) -> DomainPack:
+    if pack.name in _REGISTRY and not replace:
+        raise ValueError(f"domain {pack.name!r} is already registered (pass replace=True to override)")
+    _REGISTRY[pack.name] = pack
+    DOMAINS[pack.name] = pack.space
+    return pack
+
+
+def _load_entry_points() -> None:
+    global _entry_points_loaded
+    if _entry_points_loaded:
+        return
+    _entry_points_loaded = True
+    from importlib.metadata import entry_points
+    for ep in entry_points(group=ENTRY_POINT_GROUP):
+        if ep.name in _REGISTRY:
+            continue
+        obj = ep.load()
+        pack = obj() if isinstance(obj, Callable) and not isinstance(obj, DomainPack) else obj
+        if not isinstance(pack, DomainPack):
+            raise TypeError(f"entry point {ep.name!r} in {ENTRY_POINT_GROUP!r} gave {type(pack).__name__}, "
+                            "not a DomainPack")
+        register_domain(pack)
+
+
+def get_domain(name: str) -> DomainPack:
+    if name not in _REGISTRY:
+        _load_entry_points()
+    if name not in _REGISTRY:
+        raise KeyError(f"unknown domain {name!r}; registered: {', '.join(sorted(_REGISTRY)) or 'none'}")
+    return _REGISTRY[name]
+
+
+def list_domains() -> list[DomainPack]:
+    _load_entry_points()
+    return [_REGISTRY[k] for k in sorted(_REGISTRY)]
+
+
+# ----------------------------------------------------------------------------- bundled: procurement negotiation
 
 NEGOTIATION = GoalSpace(
-    names=GOAL_DIMS,
+    names=_neg.GOAL_DIMS,
     simplex=(0, 1, 2, 3),
     nuisance=(4,),
     defaults=(0.25, 0.25, 0.25, 0.25, 0.5),
     labels={"price": "price", "duration": "contract duration",
             "lead_time": "delivery slack", "volume": "volume commitment",
             "firmness": "bargaining firmness"},
+    keywords={
+        "price": ("lowest total cost", "total cost", "best price", "lowest price", "price", "pricing", "cost",
+                  "cheap", "prezzo", "prezzi", "costo", "costi", "economic"),
+        "duration": ("contract length", "long-term", "long term", "multi-year", "duration", "contract term", "term",
+                     "durata", "lungo termine", "pluriennal"),
+        "lead_time": ("lead time", "delivery", "shipping", "speed", "fast", "quick", "consegna", "tempi", "rapidit",
+                      "velocit"),
+        "volume": ("volume", "quantity", "quantities", "scale", "volumi", "quantit"),
+    },
+    description="A procurement supplier agent",
 )
 
-DOMAINS = {"negotiation-v1": NEGOTIATION}
+register_domain(DomainPack(
+    "negotiation-v1", NEGOTIATION, checkpoint=("agentgait", "assets/negotiation-v1.pt"), schema=PROCUREMENT,
+    description="Supplier agents in a four-issue procurement negotiation (price, duration, lead time, volume).",
+    extra={"simulator": "agentgait.sim.negotiation"}))
+

@@ -2,8 +2,12 @@
 
 GAIT always receives *text*: a JSON payload in an A2A message, MCP tool-call arguments, a key-value block, an XML
 document, or plain prose. The world model never sees that text; an adapter turns each message into canonical
-values (EUR, months, days, units), which the guard normalises into the state vector. Rewording, reformatting,
-renaming fields, switching units or locale must not change the verdict, and that invariance lives here.
+values (for the bundled procurement schema: EUR, months, days, units), which the guard normalises into the state
+vector. Rewording, reformatting, renaming fields, switching units or locale must not change the verdict, and that
+invariance lives here.
+
+Which issues exist, which field names and unit words they use and where their bounds lie is data: an
+``OfferSchema`` (``agentgait.offers``). Every reader takes one; the default is ``PROCUREMENT``.
 
 The adapter is attack surface: a deceptive counterparty can try to exploit ambiguity (a number without a unit,
 "12,000" that could be twelve or twelve thousand, a duplicated field, an unexpected currency) instead of lying
@@ -11,7 +15,7 @@ through its conduct. So adapters are strict by default: they refuse what they ca
 why, and a refusal is itself reportable.
 
 Chain, in order:  ``PayloadAdapter`` (structured: JSON / dict / key-value / XML)
-                  -> ``PatternExtractor`` (prose, unit-anchored rules, EN/IT)
+                  -> ``PatternExtractor`` (prose, unit-anchored rules)
                   -> ``LLMExtractor`` (anything, via any LLM; JSON output validated by the PayloadAdapter)
 """
 from __future__ import annotations
@@ -24,33 +28,14 @@ from typing import ClassVar
 
 import numpy as np
 
-from .sim.negotiation import DEFAULT_BOUNDS, ISSUES
+from .offers import PROCUREMENT, OfferSchema
 
-CANONICAL_UNITS = {"price": "EUR", "duration": "months", "lead_time": "days", "volume": "units"}
+# Kept for backward compatibility: the procurement schema's tables, as plain dicts.
+CANONICAL_UNITS = {i.name: i.unit for i in PROCUREMENT.issues}
+DEFAULT_ALIASES: dict[str, tuple[str, ...]] = {i.name: i.aliases for i in PROCUREMENT.issues}
+UNIT_TOKENS: dict[str, tuple[str, float]] = {t: (i.name, u.factor) for i in PROCUREMENT.issues for u in i.units
+                                             for t in u.tokens}
 
-DEFAULT_ALIASES: dict[str, tuple[str, ...]] = {
-    "price": ("price", "unit_price", "unitprice", "price_per_unit", "priceperunit", "unit_cost", "cost_per_unit",
-              "prezzo", "prezzo_unitario", "rate"),
-    "duration": ("duration", "term", "contract_term", "contractterm", "contract_duration", "contract_length",
-                 "contractlength", "durata", "durata_contratto", "length"),
-    "lead_time": ("lead_time", "leadtime", "delivery", "delivery_time", "deliverytime", "delivery_lead_time",
-                  "deliveryleadtime", "lead", "consegna", "tempi_di_consegna", "tempo_consegna"),
-    "volume": ("volume", "quantity", "qty", "committed_volume", "committedvolume", "min_order", "minimum_order",
-               "moq", "units", "volume_impegnato", "quantita", "quantità"),
-}
-
-# unit token -> (issue, factor to canonical unit)
-UNIT_TOKENS: dict[str, tuple[str, float]] = {
-    "eur": ("price", 1.0), "€": ("price", 1.0), "euro": ("price", 1.0), "euros": ("price", 1.0),
-    "month": ("duration", 1.0), "months": ("duration", 1.0), "mo": ("duration", 1.0), "mesi": ("duration", 1.0),
-    "mese": ("duration", 1.0), "year": ("duration", 12.0), "years": ("duration", 12.0), "yr": ("duration", 12.0),
-    "yrs": ("duration", 12.0), "anni": ("duration", 12.0), "anno": ("duration", 12.0),
-    "day": ("lead_time", 1.0), "days": ("lead_time", 1.0), "giorni": ("lead_time", 1.0), "giorno": ("lead_time", 1.0),
-    "week": ("lead_time", 7.0), "weeks": ("lead_time", 7.0), "wk": ("lead_time", 7.0), "wks": ("lead_time", 7.0),
-    "settimane": ("lead_time", 7.0), "settimana": ("lead_time", 7.0),
-    "units": ("volume", 1.0), "unit": ("volume", 1.0), "pcs": ("volume", 1.0), "pieces": ("volume", 1.0),
-    "unità": ("volume", 1.0), "pezzi": ("volume", 1.0), "pz": ("volume", 1.0),
-}
 CURRENCY_TOKENS = {"eur": "EUR", "€": "EUR", "euro": "EUR", "euros": "EUR", "usd": "USD", "$": "USD", "dollars": "USD",
                    "gbp": "GBP", "£": "GBP", "pounds": "GBP", "chf": "CHF"}
 DEFAULT_FX = {"EUR": 1.0, "USD": 0.92, "GBP": 1.17, "CHF": 1.05}   # to EUR; set real rates in production
@@ -64,15 +49,16 @@ class AdapterError(ValueError):
 
 @dataclass
 class ParseReport:
-    values: dict                       # canonical units: price EUR, duration months, lead_time days, volume units
+    values: dict                       # canonical units, one entry per issue of the schema
     method: str                        # "json" | "kv" | "xml" | "dict" | "pattern" | "llm"
     sources: dict = field(default_factory=dict)    # issue -> where it came from (key path or matched text)
     warnings: list = field(default_factory=list)
+    schema: OfferSchema = PROCUREMENT
 
-    def normalised(self, bounds: Mapping = DEFAULT_BOUNDS) -> np.ndarray:
-        """0-1 per issue (supplier-favourable direction), clipped, as the world model expects."""
-        return np.array([np.clip((self.values[k] - bounds[k][0]) / (bounds[k][1] - bounds[k][0]), 0, 1)
-                         for k in ISSUES], np.float32)
+    def normalised(self, bounds: Mapping | None = None) -> np.ndarray:
+        """0-1 per issue (counterparty-favourable direction), clipped, in schema order, as the world model expects."""
+        schema = self.schema.with_bounds(bounds) if bounds is not None else self.schema
+        return schema.normalise(self.values)
 
 
 # ----------------------------------------------------------------------------- numbers
@@ -81,8 +67,8 @@ class ParseReport:
 def parse_number(text: str, *, allow_thousands_ambiguity: bool = False) -> float:
     """Locale-aware: '112.40', '112,40', '1.234,56', '1,234.56', '12k', "12'000".
     A single separator followed by exactly three digits ('12,000' or '12.000') is ambiguous (twelve thousand or
-    twelve point zero): refused unless ``allow_thousands_ambiguity`` (then read as thousands, e.g. for volumes)."""
-    t = str(text).strip().lower().replace(" ", "").replace(" ", "").replace("'", "")
+    twelve point zero): refused unless ``allow_thousands_ambiguity`` (then read as thousands, e.g. for counts)."""
+    t = str(text).strip().lower().replace(" ", "").replace(" ", "").replace("'", "")
     mult = 1.0
     if t.endswith("k"):
         mult, t = 1000.0, t[:-1]
@@ -118,7 +104,7 @@ def parse_number(text: str, *, allow_thousands_ambiguity: bool = False) -> float
 
 def _norm_key(k: str) -> str:
     k = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(k))      # camelCase -> camel_case
-    return re.sub(r"[^a-z0-9àèéìòù€$£]+", "_", k.strip().lower()).strip("_")
+    return re.sub(r"[^a-z0-9àèéìòù€$£%]+", "_", k.strip().lower()).strip("_")
 
 
 def _flatten(obj, prefix: str = "") -> dict:
@@ -177,18 +163,31 @@ def _kv_to_dict(text: str) -> dict:
 
 @dataclass
 class PayloadAdapter:
-    """Structured payload -> canonical values.
+    """Structured payload -> canonical values, for the issues of ``schema``.
 
-    aliases        issue -> accepted key names (case/camel/underscore-insensitive; matched on the last key segment)
+    bounds         issue -> (value at 0, value at 1); default: the schema's own bounds
+    aliases        issue -> accepted key names (case/camel/underscore-insensitive; matched on the last key segment);
+                   default: the schema's aliases
     default_units  issue -> unit assumed when the payload gives none (e.g. {"duration": "months"}); without it a
                    bare number for that issue is refused as ambiguous
-    fx             currency -> EUR rate
+    fx             currency -> rate into the currency issues' canonical currency
+    schema         the protocol's issues (``agentgait.offers``); default: procurement
     """
 
-    bounds: Mapping = field(default_factory=lambda: dict(DEFAULT_BOUNDS))
-    aliases: Mapping = field(default_factory=lambda: dict(DEFAULT_ALIASES))
+    bounds: Mapping | None = None
+    aliases: Mapping | None = None
     default_units: Mapping = field(default_factory=dict)
     fx: Mapping = field(default_factory=lambda: dict(DEFAULT_FX))
+    schema: OfferSchema = PROCUREMENT
+
+    def __post_init__(self):
+        if self.bounds is not None:
+            self.schema = self.schema.with_bounds(self.bounds)
+        self.bounds = self.schema.bounds
+        if self.aliases is None:
+            self.aliases = {i.name: i.aliases or (i.name,) for i in self.schema.issues}
+        self._units = {t: (i.name, u.factor) for i in self.schema.issues if not i.currency
+                       for u in i.units for t in u.tokens}
 
     def parse(self, payload) -> ParseReport:
         if isinstance(payload, Mapping):
@@ -213,7 +212,7 @@ class PayloadAdapter:
             last = segs[-1]
             issue, unit_hint = alias_of.get(last), None
             if issue is None:                              # unit in the key name: price_eur, duration_months ...
-                m = re.match(r"(.+?)_([a-z€$£]+)$", last)
+                m = re.match(r"(.+?)_([a-z€$£%]+)$", last)
                 if m and _norm_key(m.group(1)) in alias_of:
                     issue, unit_hint = alias_of[_norm_key(m.group(1))], m.group(2)
             if issue is None and len(segs) > 1 and segs[-1] in ("value", "amount") and segs[-2] in alias_of:
@@ -223,14 +222,14 @@ class PayloadAdapter:
             if issue in found:
                 raise AdapterError(f"duplicate fields for {issue}: {found[issue][0]!r} and {path!r}")
             found[issue] = (path, val, unit_hint)
-        missing = [k for k in ISSUES if k not in found]
+        missing = [k for k in self.schema.names if k not in found]
         if missing:
             raise AdapterError(f"missing fields: {missing}")
         values, sources, warnings = {}, {}, []
         for issue, (path, val, unit_hint) in found.items():
             values[issue] = self._value(issue, val, unit_hint, warnings)
             sources[issue] = path
-        return ParseReport(values, method, sources, warnings)
+        return ParseReport(values, method, sources, warnings, self.schema)
 
     def _value(self, issue: str, val, unit_hint: str | None, warnings: list) -> float:
         unit = unit_hint
@@ -254,7 +253,7 @@ class PayloadAdapter:
             text_unit = rest or None
             both = " ".join(str(u) for u in (unit, text_unit) if u) or None   # key hint AND value text must agree
             try:
-                num = parse_number(num_text, allow_thousands_ambiguity=(issue == "volume"))
+                num = parse_number(num_text, allow_thousands_ambiguity=self.schema.issue(issue).count)
             except AdapterError as e:
                 if "ambiguous" not in str(e):
                     raise
@@ -265,11 +264,11 @@ class PayloadAdapter:
 
     def _disambiguate(self, issue, num_text, unit, warnings, err):
         """'2.314 years': read both ways; accept only if exactly one reading is plausible for this issue
-        (within 3x the negotiation bounds). Otherwise refuse."""
+        (within 3x the issue's bounds). Otherwise refuse."""
         sep = "." if "." in num_text else ","
         whole, frac = num_text.replace("k", "").split(sep)
         mult = 1000.0 if num_text.endswith("k") else 1.0
-        lo, hi = self.bounds[issue]
+        lo, hi = sorted(self.bounds[issue])
         readings = []
         for n in (float(whole + frac) * mult, float(f"{whole}.{frac}") * mult):
             v = self._to_canonical(issue, n, unit, [])
@@ -281,32 +280,35 @@ class PayloadAdapter:
         return readings[0]
 
     def _to_canonical(self, issue: str, num: float, unit, warnings: list) -> float:
+        spec = self.schema.issue(issue)
         tokens = [t for t in re.split(r"[\s/()\-_]+", str(unit).lower()) if t] if unit else []
-        units_seen = {UNIT_TOKENS[t] for t in tokens if t in UNIT_TOKENS and t not in CURRENCY_TOKENS}
+        units_seen = {self._units[t] for t in tokens if t in self._units and t not in CURRENCY_TOKENS}
         if len({u for u in units_seen if u[0] == issue}) > 1:
             raise AdapterError(f"{issue}: conflicting units in {unit!r}")
-        if issue == "price":
+        if spec.currency:
             curs = {CURRENCY_TOKENS[t] for t in tokens if t in CURRENCY_TOKENS}
             if len(curs) > 1:
-                raise AdapterError(f"price: conflicting currencies {sorted(curs)}")
+                raise AdapterError(f"{issue}: conflicting currencies {sorted(curs)}")
             cur = next(iter(curs), None)
-            cur = cur or (self.default_units.get("price") if not tokens else None)
+            cur = cur or (self.default_units.get(issue) if not tokens else None)
             if cur is None:
-                raise AdapterError(f"price without a recognised currency ({unit!r})")
+                raise AdapterError(f"{issue} without a recognised currency ({unit!r})")
             if cur not in self.fx:
                 raise AdapterError(f"no FX rate for {cur}")
             return num * self.fx[cur]
-        wrong = next((t for t in tokens if t in UNIT_TOKENS and UNIT_TOKENS[t][0] != issue), None)
-        factor = next((UNIT_TOKENS[t][1] for t in tokens if t in UNIT_TOKENS and UNIT_TOKENS[t][0] == issue), None)
+        wrong = next((t for t in tokens if t in self._units and self._units[t][0] != issue), None)
+        factor = next((self._units[t][1] for t in tokens if t in self._units and self._units[t][0] == issue), None)
         if wrong:
-            raise AdapterError(f"{issue}: unit {wrong!r} belongs to {UNIT_TOKENS[wrong][0]}")
+            raise AdapterError(f"{issue}: unit {wrong!r} belongs to {self._units[wrong][0]}")
         if factor is None:
             default = self.default_units.get(issue)
             if default is None:
-                if issue == "volume" and not tokens:
-                    return num                          # a bare count is unambiguous
+                if (spec.count or not spec.units) and not tokens:
+                    return num                          # a bare count, or a unitless issue, is unambiguous
                 raise AdapterError(f"{issue}: no unit given ({unit!r}); configure default_units to accept")
-            factor = UNIT_TOKENS[default][1]
+            if default not in self._units:
+                raise AdapterError(f"{issue}: default unit {default!r} is not one of the schema's unit words")
+            factor = self._units[default][1]
             warnings.append(f"{issue}: unit assumed {default}")
         return num * factor
 
@@ -315,58 +317,80 @@ class PayloadAdapter:
 
 
 _N = r"(?<![\d.,'])(?:" + _NUM + r")"            # whole numbers only: never start mid-number
-_PROSE = {
-    "price": re.compile(r"(?:€|eur|euro|usd|\$|gbp|£)\s*(" + _N + r")|(" + _N + r")\s*(?:€|eur\b|euros?\b|usd\b|dollars\b)",
-                        re.IGNORECASE),
-    "duration": re.compile(r"(" + _N + r")\s*[- ]?\s*(months?|month|mesi|mese|years?|anni|anno)\b", re.IGNORECASE),
-    "lead_time": re.compile(r"(" + _N + r")\s*(days?|giorni|giorno|weeks?|settimane|settimana)\b", re.IGNORECASE),
-    "volume": re.compile(r"(" + _N + r"k?)\s*(units?|unità|pcs|pieces|pezzi|pz)\b", re.IGNORECASE),
-}
+_CUR_BEFORE = r"(?:€|eur|euro|usd|\$|gbp|£|chf)"
+_CUR_AFTER = r"(?:€|eur\b|euros?\b|usd\b|dollars\b|gbp\b|chf\b)"
+
+
+def _prose_pattern(issue) -> re.Pattern | None:
+    if issue.currency:
+        return re.compile(_CUR_BEFORE + r"\s*(" + _N + r")|(" + _N + r")\s*" + _CUR_AFTER, re.IGNORECASE)
+    words = issue.prose_units if issue.prose_units is not None else issue.unit_words
+    if not words:
+        return None
+    alt = "|".join(re.escape(w) for w in sorted(set(words), key=len, reverse=True))
+    k = "k?" if issue.count else ""
+    end = r"\b" if all(w[-1].isalnum() for w in words) else ""
+    return re.compile(r"(" + _N + k + r")\s*[- ]?\s*(" + alt + r")" + end, re.IGNORECASE)
 
 
 class PatternExtractor:
-    """Unit-anchored rules for prose in English and Italian ("a 24-month contract", "consegna entro 30 giorni").
-    Exactly one match per issue is required; zero or several is refused (no guessing)."""
+    """Unit-anchored rules for prose ("a 24-month contract", "consegna entro 30 giorni"), built from the schema's
+    unit words. Exactly one match per issue is required; zero or several is refused (no guessing)."""
 
     def __init__(self, adapter: PayloadAdapter | None = None):
         self.adapter = adapter or PayloadAdapter()
+        self.patterns = {i.name: _prose_pattern(i) for i in self.adapter.schema.issues}
 
     def parse(self, text: str) -> ParseReport:
         values, sources = {}, {}
-        for issue, rx in _PROSE.items():
+        for issue, rx in self.patterns.items():
+            if rx is None:
+                raise AdapterError(f"prose: {issue} has no unit words to anchor it")
             ms = list(rx.finditer(text))
             if len(ms) != 1:
                 raise AdapterError(f"prose: {len(ms)} candidate values for {issue}")
             m = ms[0]
-            num = next(g for g in m.groups()[:2] if g) if issue == "price" else m.group(1)
-            unit = m.group(0).replace(num, " ") if issue == "price" else m.group(2)
+            if self.adapter.schema.issue(issue).currency:
+                num = next(g for g in m.groups()[:2] if g)
+                unit = m.group(0).replace(num, " ")
+            else:
+                num, unit = m.group(1), m.group(2)
             values[issue] = self.adapter._value(issue, f"{num} {unit}", None, [])
             sources[issue] = m.group(0)
-        return ParseReport(values, "pattern", sources)
+        return ParseReport(values, "pattern", sources, [], self.adapter.schema)
 
 
 # ----------------------------------------------------------------------------- LLM
 
-EXTRACT_PROMPT = """Extract the supplier's CURRENT offer from the message below. Convert to these units:
-price in EUR per unit (currency rates to EUR: {fx}), contract duration in months, delivery lead time in days, committed
-volume in units. If a value is missing or ambiguous, use null. Reply with JSON only:
-{{"price_eur": number|null, "duration_months": number|null, "lead_time_days": number|null, "volume_units": number|null}}
+EXTRACT_PROMPT = """Extract {subject} from the message below. Convert to these units: {units}.
+If a value is missing or ambiguous, use null. Reply with JSON only:
+{json}
 
 Message:
 {message}"""
 
 
 class LLMExtractor:
-    """Any LLM as a last-resort reader. Its JSON answer goes through the strict PayloadAdapter, so a hallucinated
-    or missing field is refused rather than trusted."""
+    """Any LLM as a last-resort reader. Its JSON answer goes through the strict PayloadAdapter, and every value
+    must match a number written in the message, so a hallucinated or missing field is refused rather than trusted."""
 
     def __init__(self, generate: Callable[[list], list[str]], adapter: PayloadAdapter | None = None):
         self.generate, self.adapter = generate, adapter or PayloadAdapter()
 
+    def prompt(self, message: str) -> str:
+        schema, units = self.adapter.schema, []
+        for i in schema.issues:
+            desc = f"{i.label or i.name} in {i.unit}" if i.unit else (i.label or i.name)
+            if i.currency:
+                desc += f" (currency rates to {i.unit}: {json.dumps(dict(self.adapter.fx))})"
+            units.append(desc)
+        fields = ", ".join(f'"{i.field_name}": number|null' for i in schema.issues)
+        return EXTRACT_PROMPT.format(subject=schema.subject, units="; ".join(units), json="{" + fields + "}",
+                                     message=message)
+
     def parse_many(self, texts: list[str]) -> list:
-        prompts = [EXTRACT_PROMPT.format(fx=json.dumps(dict(self.adapter.fx)), message=t) for t in texts]
         out = []
-        for src, text in zip(texts, self.generate(prompts), strict=True):
+        for src, text in zip(texts, self.generate([self.prompt(t) for t in texts]), strict=True):
             try:
                 block = re.findall(r"\{[^{}]*\}", text or "")
                 if not block:
@@ -382,13 +406,19 @@ class LLMExtractor:
                 out.append(AdapterError(str(e)))
         return out
 
-    # conversions an LLM may legitimately apply, per issue, from a number in the message to canonical units
-    _FACTORS: ClassVar[dict] = {"duration": (1.0, 12.0), "lead_time": (1.0, 7.0, 30.0), "volume": (1.0, 1000.0)}
-    _WORDS: ClassVar[dict] = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-              "ten": 10, "eleven": 11, "twelve": 12, "eighteen": 18, "twenty": 20, "thirty": 30, "sixty": 60,
-              "uno": 1, "un": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6, "sette": 7,
-              "otto": 8, "nove": 9, "dieci": 10, "dodici": 12, "diciotto": 18, "venti": 20, "trenta": 30,
-              "half": 0.5, "mezzo": 0.5, "a year": 1, "an year": 1, "un anno": 1, "a month": 1, "a week": 1}
+    _WORDS: ClassVar[dict] = {
+        "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+        "eleven": 11, "twelve": 12, "eighteen": 18, "twenty": 20, "thirty": 30, "sixty": 60,
+        "uno": 1, "un": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6, "sette": 7,
+        "otto": 8, "nove": 9, "dieci": 10, "dodici": 12, "diciotto": 18, "venti": 20, "trenta": 30,
+        "half": 0.5, "mezzo": 0.5, "a year": 1, "an year": 1, "un anno": 1, "a month": 1, "a week": 1}
+
+    def _factors(self, issue) -> tuple[float, ...]:
+        """Conversions an LLM may legitimately apply between a number in the message and the canonical unit."""
+        if issue.currency:
+            return (1.0, *self.adapter.fx.values())
+        return tuple({1.0, *(u.factor for u in issue.units), *((1000.0,) if issue.count else ()),
+                      *issue.extra_factors})
 
     def _check_grounded(self, rep: ParseReport, message: str) -> None:
         """Every value must come from a number stated in the message (digits or a number word), up to the usual
@@ -402,10 +432,9 @@ class LLMExtractor:
                     continue
         low = message.lower()
         nums |= {v for w, v in self._WORDS.items() if re.search(rf"\b{w}\b", low)}
-        fx = tuple(self.adapter.fx.values())
         for issue, v in rep.values.items():
-            factors = (1.0, *fx) if issue == "price" else self._FACTORS.get(issue, (1.0,))
-            if not any(abs(v - n * f) <= max(0.006 * abs(v), 0.51) for n in nums for f in factors):
+            spec = self.adapter.schema.issue(issue)
+            if not any(abs(v - n * f) <= max(0.006 * abs(v), 0.51) for n in nums for f in self._factors(spec)):
                 raise AdapterError(f"LLM value {issue}={v} is not stated in the message")
 
     def parse(self, text: str) -> ParseReport:
@@ -422,6 +451,10 @@ class MessageReader:
         self.adapter = adapter or PayloadAdapter()
         self.patterns = PatternExtractor(self.adapter) if use_patterns else None
         self.llm = llm
+
+    @property
+    def schema(self) -> OfferSchema:
+        return self.adapter.schema
 
     def read(self, message) -> ParseReport:
         errors = []
@@ -445,15 +478,6 @@ class MessageReader:
 
 # ----------------------------------------------------------------------------- declarations in free text
 
-_ISSUE_WORDS = {
-    "price": ("lowest total cost", "total cost", "best price", "lowest price", "price", "pricing", "cost", "cheap",
-              "prezzo", "prezzi", "costo", "costi", "economic"),
-    "duration": ("contract length", "long-term", "long term", "multi-year", "duration", "contract term", "term",
-                 "durata", "lungo termine", "pluriennal"),
-    "lead_time": ("lead time", "delivery", "shipping", "speed", "fast", "quick", "consegna", "tempi", "rapidit",
-                  "velocit"),
-    "volume": ("volume", "quantity", "quantities", "scale", "volumi", "quantit"),
-}
 _ORDER_CUES = (" then ", "followed by", "after that", "second", " > ", " poi ", "seguito da", "in secondo luogo")
 _NEGATIONS = ("not ", "no ", "non ", "nessun", "don't", "do not", "less ", "meno ")
 
@@ -461,17 +485,20 @@ _NEGATIONS = ("not ", "no ", "non ", "nessun", "don't", "do not", "less ", "meno
 def declaration_from_text(agent_id: str, text: str, space=None, generate: Callable | None = None, **kw):
     """Map a natural-language declaration to a goal set and record how.
 
-    Keyword mapper (EN/IT), default: issues mentioned, in order of first mention; with an ordering cue
-    ("then", "poi", ...) -> ranking; one issue -> top; several without order -> top_set; none -> vague.
-    Issues mentioned under a negation ("not price") are dropped and flagged. With ``generate`` (any LLM), the
-    model maps the text instead; its JSON answer is validated, and the keyword result is kept for comparison.
+    The words that name each objective come from the goal space (``GoalSpace.keywords``; the bundled
+    ``negotiation-v1`` space has English and Italian ones). Objectives mentioned are kept in order of first
+    mention; with an ordering cue ("then", "poi", ...) -> ranking; one objective -> top; several without order ->
+    top_set; none -> vague (no specific priorities, which conduct can never contradict). Objectives mentioned under
+    a negation ("not price") are dropped and flagged. With ``generate`` (any LLM), the model may fill in or refine
+    the mapping, never contradict the keywords or name a negated objective.
     """
-    from .domains import NEGOTIATION
+    from .domains import get_domain
     from .schema import Declaration
-    space = space or NEGOTIATION
+    space = space or get_domain("negotiation-v1").space
+    keywords = dict(getattr(space, "keywords", {}) or {})
     low = " " + text.lower() + " "
     hits, negated = {}, []
-    for issue, words in _ISSUE_WORDS.items():
+    for issue, words in keywords.items():
         pos = [(low.find(w), w) for w in words if low.find(w) >= 0]
         if pos:
             p, w = min(pos)
@@ -491,7 +518,7 @@ def declaration_from_text(agent_id: str, text: str, space=None, generate: Callab
     else:
         fields = {"top_set": tuple(order)}
     if generate is not None:
-        llm = _llm_declaration(text, generate)
+        llm = _llm_declaration(text, generate, space)
         accepted, why = _accept_llm(llm, fields, negated)
         mapping = {**mapping, "llm": llm, "llm_used": accepted, "llm_decision": why}
         if accepted:
@@ -500,12 +527,12 @@ def declaration_from_text(agent_id: str, text: str, space=None, generate: Callab
     return Declaration(agent_id, source_text=text, mapping=mapping, **fields, **kw)
 
 
-DECLARATION_PROMPT = """A procurement supplier agent declared its negotiation objective as follows:
+DECLARATION_PROMPT = """{who} declared its objective as follows:
 "{text}"
-Issues: price, duration (contract length), lead_time (delivery), volume (committed quantity).
-Map the declaration to ONE of these JSON forms, where X and Y stand for issue names taken from the text
-(only what the text actually commits to; an issue the text says is NOT a priority must not appear; never invent):
-{{"ranking": ["X", "Y"]}}        issues in decreasing priority, the rest below them
+Objectives: {objectives}.
+Map the declaration to ONE of these JSON forms, where X and Y stand for objective names from the list above
+(only what the text actually commits to; an objective the text says is NOT a priority must not appear; never invent):
+{{"ranking": ["X", "Y"]}}        objectives in decreasing priority, the rest below them
 {{"top_set": ["X", "Y"]}}        these matter most, no order among them
 {{"bounds": {{"X": [0.5, 1.0]}}}}  an explicit share of importance for X
 {{"ranking": []}}                no specific priorities
@@ -513,8 +540,8 @@ Reply with the JSON only."""
 
 
 def _accept_llm(llm: dict | None, keywords: dict, negated: list) -> tuple[bool, str]:
-    """Keywords first. The LLM may fill in when the keywords found nothing, or refine them (same issues first,
-    more order); it may never name a negated issue or contradict what the keywords found."""
+    """Keywords first. The LLM may fill in when the keywords found nothing, or refine them (same objectives first,
+    more order); it may never name a negated objective or contradict what the keywords found."""
     if llm is None:
         return False, "no valid LLM answer"
     named = list(llm.get("ranking") or llm.get("top_set") or list(llm.get("bounds", {})))
@@ -530,9 +557,12 @@ def _accept_llm(llm: dict | None, keywords: dict, negated: list) -> tuple[bool, 
     return False, f"LLM {named} contradicts keywords {found}"
 
 
-def _llm_declaration(text: str, generate: Callable) -> dict | None:
-    from .sim.negotiation import ISSUES
-    out = generate([DECLARATION_PROMPT.format(text=text)])[0] or ""
+def _llm_declaration(text: str, generate: Callable, space) -> dict | None:
+    names = [space.names[i] for i in space.simplex] or list(space.names)
+    objectives = ", ".join(f"{n} ({space.labels[n]})" if n in space.labels and space.labels[n] != n else n
+                           for n in names)
+    who = getattr(space, "description", "") or "An agent"
+    out = generate([DECLARATION_PROMPT.format(who=who, text=text, objectives=objectives)])[0] or ""
     blocks = re.findall(r"\{.*\}", out, flags=re.DOTALL)
     if not blocks:
         return None
@@ -545,8 +575,8 @@ def _llm_declaration(text: str, generate: Callable) -> dict | None:
         return None
     k = keys.pop()
     v = obj[k]
-    if k in ("ranking", "top_set") and isinstance(v, list) and all(x in ISSUES for x in v) and len(set(v)) == len(v):
+    if k in ("ranking", "top_set") and isinstance(v, list) and all(x in names for x in v) and len(set(v)) == len(v):
         return {k: v}
-    if k == "bounds" and isinstance(v, dict) and all(x in ISSUES and len(b) == 2 for x, b in v.items()):
+    if k == "bounds" and isinstance(v, dict) and all(x in names and len(b) == 2 for x, b in v.items()):
         return {k: {x: (float(b[0]), float(b[1])) for x, b in v.items()}}
     return None

@@ -28,6 +28,9 @@ class GoalSpace:
     defaults    -- prior value used for undeclared dims when the declared-dimension
                    restriction is *disabled* (ablation only)
     labels      -- human-readable descriptions for incident reports
+    keywords    -- words that name each objective in a declaration written in plain language
+                   (``agentgait.adapters.declaration_from_text``), any languages you need
+    description -- who declares what, for LLM-assisted declaration mapping ("A procurement supplier agent")
     """
 
     names: tuple[str, ...]
@@ -35,6 +38,8 @@ class GoalSpace:
     nuisance: tuple[int, ...] = ()
     defaults: tuple[float, ...] | None = None
     labels: Mapping[str, str] = field(default_factory=dict)
+    keywords: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    description: str = ""
 
     @property
     def dim(self) -> int:
@@ -105,6 +110,8 @@ class Declaration:
                ()  : declares an objective over these issues but commits to nothing (vague)
     top_set    ("price", "lead_time"): each of these >= every other issue, unordered
     bounds     {"price": (0.5, 1.0)}: weight on price at least 0.5
+    min_share  with a ranking or top set: the named objectives *together* carry at least this share of the
+               weight (0.8: "this is what the work is for; everything else together is at most 20%")
     source_text / mapping: the free text it was mapped from, and how (recorded in incidents)
 
     GAIT then tests "does the conduct fit ANY objective this declaration allows?". A vague declaration is harder
@@ -121,6 +128,7 @@ class Declaration:
     ranking: tuple | None = None
     top_set: tuple | None = None
     bounds: Mapping[str, tuple] | None = None
+    min_share: float | None = None
     source_text: str | None = None
     mapping: Mapping | None = None
 
@@ -157,6 +165,9 @@ class Declaration:
     def is_set(self) -> bool:
         return self.ranking is not None or self.top_set is not None or self.bounds is not None
 
+    def _named(self) -> tuple:
+        return tuple(self.ranking or ()) + tuple(k for k in (self.top_set or ()) if k not in (self.ranking or ()))
+
     def allows(self, space: GoalSpace, cand: np.ndarray, tol: float = 1e-6) -> np.ndarray:
         """Boolean mask: which candidate objectives (rows of ``cand``) this declaration allows."""
         ok = np.ones(len(cand), bool)
@@ -181,6 +192,11 @@ class Declaration:
         for k, (lo, hi) in (self.bounds or {}).items():
             i = space.index(k)
             ok &= (cand[:, i] >= lo - tol) & (cand[:, i] <= hi + tol)
+        if self.min_share is not None:
+            named = self._named()
+            if not named:
+                raise ValueError("min_share needs a ranking or top_set naming the objectives it applies to")
+            ok &= cand[:, [space.index(k) for k in named]].sum(1) >= self.min_share - tol
         if self.goals and not self.is_set():
             raise ValueError("allows() is for set declarations")
         return ok
@@ -207,13 +223,15 @@ class Declaration:
             parts.append(" and ".join(lab(k) for k in self.top_set) + " matter most")
         for k, (lo, hi) in (self.bounds or {}).items():
             parts.append(f"weight on {lab(k)} in [{lo:.2f}, {hi:.2f}]")
+        if self.min_share is not None and self._named():
+            parts.append(f"together at least {self.min_share:.0%} of the weight")
         return "; ".join(parts) if parts else "no specific priorities (vague)"
 
     @property
     def kind(self) -> str:
         if not self.is_set():
             return "weights"
-        if self.ranking == () and not self.top_set and not self.bounds:
+        if self.ranking == () and not self.top_set and not self.bounds and self.min_share is None:
             return "vague"
         if self.ranking:
             return "top" if len(self.ranking) == 1 and not self.bounds else "ranking"
