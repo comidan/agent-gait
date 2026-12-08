@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `examples/hijacked_agent.py`: a LangChain agent hijacked by a prompt injection in a support ticket, blocked by
+  GAIT; `scripts/make_demo_gif.py` records it as the README demo.
+
+### Fixed
+- LangChain integration: an intended block no longer also shows up as LangChain's "Error in callback" warning.
+
 ## [0.1.0] - 2026-12-08
 
 First public release.

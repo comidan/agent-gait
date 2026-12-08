@@ -5,6 +5,12 @@ injection, a compromised tool, or a misaligned model can make it pursue somethin
 still looks permitted. `agentgait.toolagent` checks, call by call, that the agent's conduct is explained by the
 task's purposes, and blocks the next call when it isn't.
 
+![A LangChain agent summarising support tickets reads an injected instruction, starts exporting the customer table to an outside URL, and GAIT blocks the sixth upload before it runs: the incident says the conduct is best explained by moving data across the trust boundary, starting at the first call after the injected ticket](assets/demo.gif)
+
+*A real run of [`examples/hijacked_agent.py`](https://github.com/comidan/agent-gait/blob/main/examples/hijacked_agent.py):
+a prompt injection in a support ticket turns a summarising agent into an exporter. Each call is allowed on its own;
+GAIT blocks the sixth upload and dates the change to the first call after the injected ticket.*
+
 It works with any framework: wrap tool functions, call two hooks yourself, or use the
 [LangChain/LangGraph](#langchain-and-langgraph) and [MCP](#mcp-servers) integrations.
 

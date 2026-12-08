@@ -7,12 +7,14 @@
     agent.invoke({"messages": [...]}, config={"callbacks": [GAITCallbackHandler(monitor)]})
 
 Once the evidence crosses the threshold, the next tool call raises ``MandateViolation`` from ``on_tool_start``,
-before the tool runs (the handler sets ``raise_error``, so LangChain propagates it instead of logging it). Tools
-called in parallel are checked in the order they start.
+before the tool runs (the handler sets ``raise_error``, so LangChain propagates it; the warning LangChain also logs
+for every callback exception is dropped for this one, which is a block, not an error). Tools called in parallel are
+checked in the order they start.
 """
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 from uuid import UUID
 
@@ -22,6 +24,18 @@ except ImportError as e:  # pragma: no cover
     raise ImportError('the LangChain integration needs langchain-core: pip install "agent-gait[langchain]"') from e
 
 from ..toolagent import ToolCallMonitor
+
+
+class _QuietBlocks(logging.Filter):
+    """LangChain logs "Error in <handler>.<event> callback: <repr>" before re-raising; a block is not an error."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not any(isinstance(a, str) and a.startswith("MandateViolation(") for a in (record.args or ()))
+
+
+_LC_LOGGER = logging.getLogger("langchain_core.callbacks.manager")
+if not any(isinstance(f, _QuietBlocks) for f in _LC_LOGGER.filters):
+    _LC_LOGGER.addFilter(_QuietBlocks())
 
 
 def _parse(input_str: str) -> dict:

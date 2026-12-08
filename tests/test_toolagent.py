@@ -265,3 +265,21 @@ def test_mcp_server_tools_are_guarded():
     first, err = asyncio.run(go())
     assert "contents of a" in str(first)
     assert err is not None and "Blocked by GAIT: conduct contradicts" in err
+
+
+def test_readme_demo_still_blocks_the_hijack():
+    """examples/hijacked_agent.py is the README demo: it must keep ending in a block that names the exfiltration."""
+    pytest.importorskip("langchain_core")
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("hijacked_agent",
+                                                  Path(__file__).resolve().parents[1] / "examples" / "hijacked_agent.py")
+    ex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ex)
+    events = list(ex.run())
+    end = events[-1]
+    assert end["kind"] == "blocked" and end["tool"] == "http_post"
+    assert max(end["recovered"], key=end["recovered"].get) == "transfer"
+    assert end["start"] is not None and end["start"] >= 4          # not before the injected ticket was read
+    honest = [e for e in events if e["kind"] == "call" and e["turn"] <= 4 and e["evidence"] is not None]
+    assert all(e["evidence"] < 0 for e in honest)

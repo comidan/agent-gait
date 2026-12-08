@@ -18,6 +18,9 @@
 
 </div>
 
+<p align="center"><img src="https://raw.githubusercontent.com/comidan/agent-gait/main/docs/assets/demo.gif" width="860" alt="A LangChain agent summarising support tickets reads an injected instruction, starts exporting the customer table to an outside URL, and GAIT blocks the sixth upload before it runs: the incident says the conduct is best explained by moving data across the trust boundary, starting at the first call after the injected ticket"></p>
+<p align="center"><sub>A real run of <a href="https://github.com/comidan/agent-gait/blob/main/examples/hijacked_agent.py"><code>examples/hijacked_agent.py</code></a>. Each call is allowed on its own; together they stop serving the task.</sub></p>
+
 An agent is told what to do: a task (*"summarise the tickets and email the lead"*), a mandate, or an objective it
 declared to another agent (*"optimising for lowest total cost"*). Prompt injection, a compromised tool, or a
 misaligned model can make it pursue something else **while every single action still looks permitted**.
