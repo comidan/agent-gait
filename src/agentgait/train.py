@@ -28,11 +28,15 @@ class TransitionDataset:
 
     @classmethod
     def from_sessions(cls, sessions: Sequence) -> TransitionDataset:
+        """One row per turn. A session whose agent changed goal mid-way carries ``meta['step_goals']`` (T, D):
+        the goal behind each next move, so transitions after the change are labelled with the new goal."""
         o, a, o2, g, m = [], [], [], [], []
         for s in sessions:
             T = len(s.actions)
             o.append(s.obs[:-1]); a.append(s.actions); o2.append(s.obs[1:])
-            g.append(np.repeat(s.true_goal[None], T, 0)); m.append(np.repeat(s.declared_mask[None], T, 0))
+            step_goals = (getattr(s, "meta", None) or {}).get("step_goals")
+            g.append(np.repeat(s.true_goal[None], T, 0) if step_goals is None else np.asarray(step_goals))
+            m.append(np.repeat(s.declared_mask[None], T, 0))
         return cls(*(np.concatenate(x).astype(np.float32) for x in (o, a, o2, g, m)))
 
     def split(self, frac: float = 0.9, seed: int = 0):
@@ -51,8 +55,8 @@ def _vicreg(z: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     return var_loss, (off ** 2).sum() / z.shape[1]
 
 
-def _nll(model, mu, L, target):
-    return -model.density_logp(target, mu, L).mean()
+def _nll(model, mu, L, logw, target):
+    return -model.mixture_logp(target, mu, L, logw).mean()
 
 
 def train_world_model(
@@ -64,6 +68,7 @@ def train_world_model(
     lr: float = 1e-3,
     goal_dropout: float = 0.15,
     freeze_encoder: bool = False,
+    nll_weight: float = 0.05,
     seed: int = 0,
     log: Callable[[str], None] | None = print,
     device: str | torch.device | None = "auto",
@@ -76,6 +81,11 @@ def train_world_model(
 
     ``goal_dropout`` randomly hides extra goal dimensions on top of the dataset masks, so
     the predictor learns the marginal over any undeclared subset of the goal space.
+
+    ``nll_weight`` weighs the predictive density against the latent-prediction loss in phase 1. The default suits
+    continuous moves, where the mean already depends on the goal. With a mixture density (``components`` > 1, for
+    discrete choices) only the likelihood teaches the predictor how the goal shifts the odds of each kind of move:
+    use ~1.0.
 
     ``device``: "auto" (CUDA > MPS > CPU), or any torch device. The whole dataset is moved
     to the device once, so GPU epochs are bound by compute, not host-to-device copies. On a
@@ -120,15 +130,16 @@ def train_world_model(
                 z = model.encode(o)
                 with torch.no_grad():
                     z_tgt = model.encode(o2, target=True)
-                mu, L = model.predict(z, a, g, m)
-                jepa = F.mse_loss(mu, z_tgt)
-                nll = _nll(model, mu, L, z_tgt)
+                mu, L, logw = model.predict_density(z, a, g, m)
+                mean = mu[..., 0, :] if mu.shape[-2] == 1 else (logw.exp().unsqueeze(-1) * mu).sum(-2)
+                jepa = F.mse_loss(mean, z_tgt)
+                nll = _nll(model, mu, L, logw, z_tgt)
                 if phase == "jepa" and not freeze_encoder:
                     v, c = _vicreg(z)
                     if model.cfg.target_features is not None:   # the target view must not collapse either
                         v2, c2 = _vicreg(model.encoder(model._norm_obs(o2) * model.target_mask))
                         v, c = v + v2, c + c2
-                    loss = jepa + 0.05 * nll + v + 0.04 * c
+                    loss = jepa + nll_weight * nll + v + 0.04 * c
                 else:
                     loss = nll
                 opt.zero_grad(set_to_none=True)
@@ -144,8 +155,8 @@ def train_world_model(
                 vn, nv = 0.0, len(va[0])
                 for i in range(0, nv, 65536):
                     o, a, o2, g, m = (x[i:i + 65536] for x in va)
-                    mu, L = model.predict(model.encode(o), a, g, m)
-                    vn += _nll(model, mu, L, model.encode(o2, target=True)).item() * len(o) / nv
+                    mu, L, logw = model.predict_density(model.encode(o), a, g, m)
+                    vn += _nll(model, mu, L, logw, model.encode(o2, target=True)).item() * len(o) / nv
             hist["jepa"].append(sj / nb); hist["nll"].append(sn / nb); hist["val_nll"].append(vn); hist["phase"].append(phase)
             if log:
                 log(f"[{phase}] epoch {ep + 1:>3}/{n_epochs}  latent-mse {sj / nb:.4f}  nll {sn / nb:+.3f}  "

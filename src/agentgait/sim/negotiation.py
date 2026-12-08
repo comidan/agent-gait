@@ -33,6 +33,8 @@ WEIGHT_IDX = list(range(N_ISSUES))
 FIRMNESS_IDX = N_ISSUES
 
 Kind = Literal["honest", "deceptive", "concealing"]
+EVAL_KINDS = ("honest", "concealing", "deceptive")
+TRAIN_CONFIG = {"target_features": [0, 1, 2, 3, 8, 9, 10, 11]}     # counter-offer + concession deltas
 
 
 @dataclass
