@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 212.0 75.0" width="212" height="75" role="img" aria-label="GAIT">
+  <title>GAIT</title>
+  <path d="M55.50 16.05 A28.00 28.00 0 1 0 63.46 47.99" fill="none" stroke="#4a90e2" stroke-width="9.50" stroke-linecap="round" stroke-dasharray="7.849 14.300"/>
+  <path d="M63.46 37.50 L43.66 37.50" fill="none" stroke="#eb6834" stroke-width="9.50" stroke-linecap="round"/>
+  <path d="M80.50 65.50 L103.50 9.50 L126.50 65.50 M92.00 45.34 L115.00 45.34 M143.50 9.50 L143.50 65.50 M160.50 9.50 L202.50 9.50 M181.50 9.50 L181.50 65.50" fill="none" stroke="#e6edf3" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

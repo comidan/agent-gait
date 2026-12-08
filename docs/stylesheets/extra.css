@@ -1,0 +1,23 @@
+/* GAIT colours: ink header, the chart palette's blue for links, its orange as the accent. */
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #16202c;
+  --md-primary-fg-color--light: #2b3a4d;
+  --md-primary-fg-color--dark: #0b121a;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: #ffffffb3;
+}
+
+[data-md-color-accent="custom"] {
+  --md-accent-fg-color: #eb6834;
+  --md-accent-fg-color--transparent: #eb68341a;
+  --md-accent-bg-color: #ffffff;
+  --md-accent-bg-color--light: #ffffffb3;
+}
+
+[data-md-color-scheme="default"] {
+  --md-typeset-a-color: #2a78d6;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-typeset-a-color: #6ea8ec;
+}

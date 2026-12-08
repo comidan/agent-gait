@@ -1,6 +1,9 @@
 <div align="center">
 
-# GAIT
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/comidan/agent-gait/main/docs/assets/logo-dark.png">
+  <img alt="GAIT" src="https://raw.githubusercontent.com/comidan/agent-gait/main/docs/assets/logo-light.png" width="300">
+</picture>
 
 ### Intent verification for AI agents
 

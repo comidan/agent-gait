@@ -1,4 +1,7 @@
-# GAIT: intent verification for AI agents
+![GAIT](assets/logo-light.svg#only-light){ width="280" }
+![GAIT](assets/logo-dark.svg#only-dark){ width="280" }
+
+# Intent verification for AI agents
 
 **An agent can fabricate what it declares. It cannot fabricate how it moves.**
 

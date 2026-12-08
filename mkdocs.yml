@@ -8,6 +8,8 @@ copyright: Copyright 2026 Daniele Comi · Apache-2.0
 
 theme:
   name: material
+  logo: assets/logo-header.svg
+  favicon: assets/favicon.png
   features:
     - navigation.sections
     - navigation.top
@@ -16,16 +18,21 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Light mode
+
+extra_css:
+  - stylesheets/extra.css
 
 nav:
   - Home: index.md
