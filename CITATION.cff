@@ -1,10 +1,17 @@
 cff-version: 1.2.0
 message: "If you use GAIT, please cite it as below."
-title: "GAIT: Goal-conditioned JEPA World Models for Intent Verification in Autonomous Agent Protocols"
+title: "GAIT: intent verification for AI agents with goal-conditioned world models"
+abstract: >-
+  GAIT checks whether an AI agent's conduct is explained by its declared task or objective. A goal-conditioned
+  JEPA world model predicts what an agent pursuing the declared objective would do next, inverse planning recovers
+  the objective that best explains what it did, and an anytime-valid test bounds false alarms over the whole
+  session. Domains for tool-using agents and agent-to-agent negotiation are included.
 authors:
   - family-names: Comi
     given-names: Daniele
 version: 0.1.0
-date-released: 2026-11-23
+date-released: 2026-12-08
 license: Apache-2.0
-keywords: [ai-agents, agent-security, world-models, jepa, e-values, intent-verification]
+repository-code: "https://github.com/comidan/agent-gait"
+url: "https://comidan.github.io/agent-gait"
+keywords: [ai-agents, agent-security, tool-calling, prompt-injection, world-models, jepa, e-values, intent-verification]
