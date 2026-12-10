@@ -242,6 +242,5 @@ agentgait train --domain toolagent-v1 # retrain a domain's world model
   [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 * The notebook ([open in Colab](https://colab.research.google.com/github/comidan/agent-gait/blob/main/notebooks/GAIT_world_model.ipynb))
   trains models from scratch and runs every experiment, including the LLM baselines on a GPU.
-* **License:** Apache-2.0. The methods are the subject of a patent application by the author; the Apache License
-  grants every user a patent licence for this software (see [NOTICE](NOTICE)).
+* **License:** Apache-2.0.
 * **Citing:** see [`CITATION.cff`](CITATION.cff).
