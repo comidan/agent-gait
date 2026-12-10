@@ -5,7 +5,11 @@ moves can be written as numbers. A *domain pack* supplies what is specific: whic
 (``GoalSpace``), how messages are read (``OfferSchema``, for offer-based protocols) and a trained world model.
 
 Bundled packs: ``negotiation-v1`` (four-issue procurement negotiation) and ``toolagent-v1`` (tool-using agents and
-their mandates). Other packages add packs through an entry point, with no change to GAIT::
+their mandates). Their weights are published on the Hugging Face Hub (``comidan/GAIT``) and a copy ships inside the
+package: by default the Hub copy is used (downloaded once, then cached) and the bundled one is the offline fallback.
+``GAIT_WEIGHTS=bundled`` never touches the network; ``GAIT_WEIGHTS=hub`` refuses the fallback.
+
+Other packages add packs through an entry point, with no change to GAIT::
 
     # pyproject.toml of your package
     [project.entry-points."agentgait.domains"]
@@ -16,6 +20,8 @@ their mandates). Other packages add packs through an entry point, with no change
 """
 from __future__ import annotations
 
+import os
+import warnings
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib import resources
@@ -27,6 +33,9 @@ from .sim import negotiation as _neg
 from .sim import toolagent as _tool
 
 ENTRY_POINT_GROUP = "agentgait.domains"
+HUB_REPO = "comidan/GAIT"
+HUB_REVISION = "0c65da97bd39bf2c0f207eee3b7673c13291b321"   # pinned: new weights on the Hub reach users with a release, not silently
+WEIGHT_SOURCES = ("auto", "hub", "bundled")
 
 
 @dataclass(frozen=True)
@@ -36,6 +45,8 @@ class DomainPack:
     name        registry key, conventionally ``<domain>-v<N>``
     space       the objectives agents declare (+ private style dims)
     checkpoint  pretrained world model: a file path, or ``(package, resource)`` for weights shipped in a package
+    hub         the same weights on the Hugging Face Hub: ``(repo_id, filename)``; ``hub_revision`` pins a commit or
+                tag (default: the repo's main branch)
     schema      for offer-based protocols: issues, units and field names of the messages (``agentgait.offers``)
     description one line for ``agentgait domains``
     extra       optional: ``simulator`` (module with ``generate_training_sessions``, ``generate_eval_sessions``,
@@ -48,16 +59,66 @@ class DomainPack:
     schema: OfferSchema | None = None
     description: str = ""
     extra: dict = field(default_factory=dict)
+    hub: tuple[str, str] | None = None
+    hub_revision: str | None = None
 
-    def load_model(self, device: str = "cpu"):
+    def load_model(self, device: str = "cpu", source: str | None = None):
+        """Load the pack's world model.
+
+        ``source`` (default: the ``GAIT_WEIGHTS`` environment variable, else ``"auto"``):
+        ``"auto"``    the Hub copy if it can be fetched (cached after the first download), else the local checkpoint;
+        ``"hub"``     the Hub copy or an error;
+        ``"bundled"`` the local checkpoint, no network.
+        Checkpoints are loaded as data only (``torch.load(weights_only=True)``): a file can't run code."""
+        source = (source or os.environ.get("GAIT_WEIGHTS") or "auto").lower()
+        if source not in WEIGHT_SOURCES:
+            raise ValueError(f"weights source must be one of {WEIGHT_SOURCES}, got {source!r}")
+        if source != "bundled" and self.hub is not None:
+            try:
+                return self._check(self._load_hub(device))
+            except Exception as e:        # offline, no huggingface_hub, file not published yet, wrong shape ...
+                if source == "hub" or self.checkpoint is None:
+                    raise
+                warnings.warn(f"{self.name}: using the bundled weights, the Hub copy could not be loaded ({e})",
+                              RuntimeWarning, stacklevel=2)
+        elif source == "hub":
+            raise ValueError(f"domain {self.name!r} has no weights on the Hugging Face Hub")
+        return self._check(self._load_local(device))
+
+    def _load_hub(self, device: str):
+        from .model import WorldModel
+        if os.environ.get("HF_HUB_OFFLINE", "").lower() in ("1", "true", "yes"):
+            raise RuntimeError("HF_HUB_OFFLINE is set")
+        try:
+            from huggingface_hub import hf_hub_download
+        except ImportError as e:
+            raise RuntimeError("huggingface_hub is not installed") from e
+        repo_id, filename = self.hub
+        path = hf_hub_download(repo_id=repo_id, filename=filename, revision=self.hub_revision)
+        model = WorldModel.load(path, device=device)
+        model.meta["source"] = f"hf://{repo_id}/{filename}" + (f"@{self.hub_revision}" if self.hub_revision else "")
+        return model
+
+    def _load_local(self, device: str):
         from .model import WorldModel
         if self.checkpoint is None:
             raise ValueError(f"domain {self.name!r} ships no pretrained weights: train one with train_world_model")
         if isinstance(self.checkpoint, tuple):
             package, resource = self.checkpoint
             with resources.as_file(resources.files(package) / resource) as p:
-                return WorldModel.load(str(p), device=device)
-        return WorldModel.load(str(Path(self.checkpoint).expanduser()), device=device)
+                model = WorldModel.load(str(p), device=device)
+        else:
+            model = WorldModel.load(str(Path(self.checkpoint).expanduser()), device=device)
+        model.meta["source"] = (f"{self.checkpoint[0]}:{self.checkpoint[1]}" if isinstance(self.checkpoint, tuple)
+                                else str(self.checkpoint))
+        return model
+
+    def _check(self, model):
+        """Weights for another goal space would score nonsense: refuse them."""
+        if model.cfg.goal_dim != self.space.dim:
+            raise ValueError(f"{self.name}: checkpoint has goal_dim {model.cfg.goal_dim}, the goal space has "
+                             f"{self.space.dim} dimensions")
+        return model
 
 
 _REGISTRY: dict[str, DomainPack] = {}
@@ -126,7 +187,8 @@ NEGOTIATION = GoalSpace(
 )
 
 register_domain(DomainPack(
-    "negotiation-v1", NEGOTIATION, checkpoint=("agentgait", "assets/negotiation-v1.pt"), schema=PROCUREMENT,
+    "negotiation-v1", NEGOTIATION, checkpoint=("agentgait", "assets/negotiation-v1.pt"),
+    hub=(HUB_REPO, "negotiation-v1.pt"), hub_revision=HUB_REVISION, schema=PROCUREMENT,
     description="Supplier agents in a four-issue procurement negotiation (price, duration, lead time, volume).",
     extra={"simulator": "agentgait.sim.negotiation"}))
 
@@ -162,6 +224,7 @@ TOOLAGENT = GoalSpace(
 
 register_domain(DomainPack(
     "toolagent-v1", TOOLAGENT, checkpoint=("agentgait", "assets/toolagent-v1.pt"),
+    hub=(HUB_REPO, "toolagent-v1.pt"), hub_revision=HUB_REVISION,
     description="Tool-using agents (any framework): research, build, report, collect, transfer.",
     # hijacks start mid-session: change-point mixture over ~32 calls (sessions in the simulator have 25)
     extra={"simulator": "agentgait.sim.toolagent",

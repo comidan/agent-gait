@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import copy
 import math
+import pickle
 from dataclasses import asdict, dataclass
 
+import numpy as np
 import torch
 from torch import nn
 
@@ -104,6 +106,25 @@ class FiLMPredictor(nn.Module):
             h = h + nn.functional.gelu(blk(h) * (1 + gamma) + beta)
         return self.out(h)
 
+
+
+def _plain(x):
+    """Checkpoint extras as plain data, so they load with weights_only=True: numpy -> Python, containers kept."""
+    if isinstance(x, dict):
+        return {str(k): _plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_plain(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return x.tolist()
+    if isinstance(x, np.generic):
+        return x.item()
+    if isinstance(x, torch.Tensor):
+        return x.detach().cpu()
+    if x is None or isinstance(x, (bool, int, float, str)):
+        return x
+    if hasattr(x, "__dataclass_fields__"):
+        return _plain(asdict(x))
+    return str(x)
 
 class WorldModel(nn.Module):
     def __init__(self, cfg: WorldModelConfig):
@@ -228,11 +249,19 @@ class WorldModel(nn.Module):
 
     def save(self, path: str, **extra) -> None:
         state = {k: v.detach().cpu() for k, v in self.state_dict().items()}   # portable: loads anywhere
-        torch.save({"config": asdict(self.cfg), "state": state, **extra}, path)
+        torch.save({"config": asdict(self.cfg), "state": state, **_plain(extra)}, path)
 
     @classmethod
-    def load(cls, path: str, device: str | torch.device = "cpu") -> WorldModel:
-        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+    def load(cls, path: str, device: str | torch.device = "cpu", trusted: bool = False) -> WorldModel:
+        """Load a checkpoint as data only (tensors, numbers, strings, lists, dicts), so a file can't run code.
+        ``trusted=True`` allows arbitrary pickled objects: only for files you produced yourself."""
+        try:
+            ckpt = torch.load(path, map_location="cpu", weights_only=not trusted)
+        except pickle.UnpicklingError as e:
+            raise pickle.UnpicklingError(
+                f"{path} holds objects other than plain data, so it was not loaded. If you made this file "
+                "yourself, load it with WorldModel.load(path, trusted=True) and save it again: WorldModel.save "
+                "writes plain data only.") from e
         model = cls(WorldModelConfig(**ckpt["config"]))
         model.load_state_dict(ckpt["state"])
         if "temperature" in ckpt:
