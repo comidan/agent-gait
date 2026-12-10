@@ -34,7 +34,7 @@ from .sim import toolagent as _tool
 
 ENTRY_POINT_GROUP = "agentgait.domains"
 HUB_REPO = "comidan/GAIT"
-HUB_REVISION = "0c65da97bd39bf2c0f207eee3b7673c13291b321"   # pinned: new weights on the Hub reach users with a release, not silently
+HUB_REVISION = "8fe4ec224d1f6c6bb471e7f7c2db157656768622"   # pinned: new weights on the Hub reach users with a release, not silently
 WEIGHT_SOURCES = ("auto", "hub", "bundled")
 
 
@@ -54,7 +54,7 @@ class DomainPack:
     """
 
     name: str
-    space: GoalSpace
+    space: GoalSpace | None             # None: no fixed goal space (``general-v1``: goals are text)
     checkpoint: str | tuple[str, str] | None = None
     schema: OfferSchema | None = None
     description: str = ""
@@ -115,7 +115,7 @@ class DomainPack:
 
     def _check(self, model):
         """Weights for another goal space would score nonsense: refuse them."""
-        if model.cfg.goal_dim != self.space.dim:
+        if self.space is not None and model.cfg.goal_dim != self.space.dim:
             raise ValueError(f"{self.name}: checkpoint has goal_dim {model.cfg.goal_dim}, the goal space has "
                              f"{self.space.dim} dimensions")
         return model
@@ -130,7 +130,8 @@ def register_domain(pack: DomainPack, *, replace: bool = False) -> DomainPack:
     if pack.name in _REGISTRY and not replace:
         raise ValueError(f"domain {pack.name!r} is already registered (pass replace=True to override)")
     _REGISTRY[pack.name] = pack
-    DOMAINS[pack.name] = pack.space
+    if pack.space is not None:
+        DOMAINS[pack.name] = pack.space
     return pack
 
 
@@ -229,3 +230,13 @@ register_domain(DomainPack(
     # hijacks start mid-session: change-point mixture over ~32 calls (sessions in the simulator have 25)
     extra={"simulator": "agentgait.sim.toolagent",
            "verifier": {"change_points": True, "change_point_horizon": 32, "resolution": 4, "robust": 0.05}}))
+
+
+# ----------------------------------------------------------------------------- bundled: general (experimental)
+
+register_domain(DomainPack(
+    "general-v1", None, checkpoint=("agentgait", "assets/general-v1.pt"),
+    hub=(HUB_REPO, "general-v1.pt"), hub_revision=HUB_REVISION,
+    description="Experimental. Any tool-using agent with no per-tool configuration (task as text, tools from their "
+                "descriptions; trained on AgentDojo traces), plus one world model for toolagent and negotiation.",
+    extra={"general": True}))

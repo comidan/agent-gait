@@ -64,6 +64,9 @@ class GAITCallbackHandler(BaseCallbackHandler):
         name = (serialized or {}).get("name") or kwargs.get("name") or "tool"
         args = dict(inputs) if isinstance(inputs, dict) else _parse(input_str)
         self._runs[run_id] = (name, args)
+        describe = getattr(self.monitor, "describe_tools", None)       # GeneralMonitor: learn the tool from its text
+        if describe is not None and (serialized or {}).get("description"):
+            describe({name: serialized["description"]})
         self.monitor.before_call(name, args)
 
     def on_tool_end(self, output: Any, *, run_id: UUID, **kwargs: Any) -> None:
