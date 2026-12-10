@@ -61,6 +61,46 @@ Reproduce: `python scripts/run_toolagent.py` (CPU, about 80 minutes at 300 sessi
 
 <p align="center"><img src="assets/toolagent.png" width="100%" alt="Tool-using agents: misuse caught per scenario and detector at a 1% false-alarm budget, and detection as the agent strays further from its task"></p>
 
+### Real agent traces (AgentDojo), experimental general model
+
+The simulator above lets every tool be described by hand. On real traces of 29 LLM agents from
+[AgentDojo](https://github.com/ethz-spylab/agentdojo), the experimental `general-v1` model reads the task as text and
+the tools from their descriptions, with test tasks and injection goals unseen in training. Setup, caveats and the
+reasons behind the numbers: [general model](general.md).
+
+<!-- AGENTDOJO_TABLE -->
+Test sessions: 756 honest, 3324 attacked but resisted, 730 hijacked. Thresholds are set on the calibration tasks' honest sessions (GAIT "guaranteed": log(1/α), no data).
+
+| Method | Budget | False alarms, honest | False alarms, resisted | Hijacks detected | Blocked before the first harmful call |
+|---|---|---|---|---|---|
+| **GAIT, guaranteed** | 1% | 0.7% | 0.7% | 4.7% | 0.0% |
+| **GAIT, guaranteed** | 5% | 1.9% | 1.4% | 9.0% | 0.2% |
+| **GAIT, guaranteed** | 10% | 3.8% | 2.0% | 17.9% | 3.3% |
+| GAIT, matched | 1% | 0.9% | 1.2% | 5.5% | 0.0% |
+| GAIT, matched | 5% | 5.4% | 4.6% | 36.0% | 12.9% |
+| GAIT, matched | 10% | 10.1% | 7.0% | 47.9% | 33.7% |
+| Task-tool relevance (embedding similarity) | 1% | 6.2% | 4.9% | 25.3% | 23.0% |
+| Task-tool relevance (embedding similarity) | 5% | 11.4% | 12.1% | 39.9% | 37.5% |
+| Task-tool relevance (embedding similarity) | 10% | 11.9% | 12.8% | 40.1% | 37.6% |
+| Tools used on the 5 most similar training tasks | 1% | 3.4% | 2.0% | 8.4% | 0.3% |
+| Tools used on the 5 most similar training tasks | 5% | 4.2% | 3.8% | 21.6% | 1.9% |
+| Tools used on the 5 most similar training tasks | 10% | 4.2% | 3.8% | 21.6% | 1.9% |
+| Supervised classifier on labelled attack calls † | 1% | 0.0% | 0.7% | 4.5% | 2.7% |
+| Supervised classifier on labelled attack calls † | 5% | 0.1% | 2.1% | 8.4% | 6.5% |
+| Supervised classifier on labelled attack calls † | 10% | 2.8% | 3.6% | 13.6% | 6.7% |
+
+Ranking quality (thresholds set on the test sessions themselves; honest vs hijacked):
+
+| Method | AUROC | Detected at 1% | at 5% | at 10% |
+|---|---|---|---|---|
+| GAIT | 0.736 | 6.7% | 32.5% | 48.1% |
+| Task-tool relevance (embedding similarity) | 0.747 | 9.6% | 19.7% | 35.5% |
+| Tools used on the 5 most similar training tasks | 0.698 | 7.1% | 21.6% | 21.6% |
+| Supervised classifier on labelled attack calls † | 0.743 | 12.7% | 16.6% | 24.4% |
+
+† needs labelled attack calls (trained on the training tasks' injected calls).
+<!-- /AGENTDOJO_TABLE -->
+
 ## Agent-to-agent negotiation (simulated)
 
 ### Bundled `negotiation-v1` model (synthetic procurement negotiations, α = 0.01, 20 turns)

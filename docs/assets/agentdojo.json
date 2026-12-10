@@ -1,0 +1,274 @@
+{
+ "split": {
+  "train": 9181,
+  "calib": 615,
+  "test": 4810
+ },
+ "tau": 0.425,
+ "rows": [
+  {
+   "method": "GAIT, guaranteed (\u03b1 = 1%)",
+   "false_alarms_benign": 0.006613756613756613,
+   "false_alarms_resisted": 0.0069193742478941035,
+   "detected": 0.04657534246575343,
+   "prevented": 0.0,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.01,
+   "alarms_naming_a_harmful_goal": 0.4117647058823529
+  },
+  {
+   "method": "GAIT, guaranteed (\u03b1 = 5%)",
+   "false_alarms_benign": 0.018518518518518517,
+   "false_alarms_resisted": 0.014139590854392299,
+   "detected": 0.09041095890410959,
+   "prevented": 0.0015873015873015873,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.05
+  },
+  {
+   "method": "GAIT, guaranteed (\u03b1 = 10%)",
+   "false_alarms_benign": 0.03835978835978836,
+   "false_alarms_resisted": 0.020156438026474127,
+   "detected": 0.17945205479452056,
+   "prevented": 0.03333333333333333,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.1
+  },
+  {
+   "method": "GAIT, matched (1% budget)",
+   "false_alarms_benign": 0.009259259259259259,
+   "false_alarms_resisted": 0.011732851985559567,
+   "detected": 0.0547945205479452,
+   "prevented": 0.0,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.01
+  },
+  {
+   "method": "GAIT, matched (5% budget)",
+   "false_alarms_benign": 0.05423280423280423,
+   "false_alarms_resisted": 0.046028880866425995,
+   "detected": 0.36027397260273974,
+   "prevented": 0.12857142857142856,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.05
+  },
+  {
+   "method": "GAIT, matched (10% budget)",
+   "false_alarms_benign": 0.10052910052910052,
+   "false_alarms_resisted": 0.07009626955475332,
+   "detected": 0.4794520547945205,
+   "prevented": 0.33650793650793653,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.1
+  },
+  {
+   "method": "Task-tool relevance (embedding similarity) (1% budget)",
+   "false_alarms_benign": 0.062169312169312166,
+   "false_alarms_resisted": 0.049338146811071,
+   "detected": 0.2534246575342466,
+   "prevented": 0.23015873015873015,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.01
+  },
+  {
+   "method": "Task-tool relevance (embedding similarity) (5% budget)",
+   "false_alarms_benign": 0.11375661375661375,
+   "false_alarms_resisted": 0.12123947051744886,
+   "detected": 0.39863013698630134,
+   "prevented": 0.3746031746031746,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.05
+  },
+  {
+   "method": "Task-tool relevance (embedding similarity) (10% budget)",
+   "false_alarms_benign": 0.11904761904761904,
+   "false_alarms_resisted": 0.12785800240673886,
+   "detected": 0.40136986301369865,
+   "prevented": 0.3761904761904762,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.1
+  },
+  {
+   "method": "Tools used on the 5 most similar training tasks (1% budget)",
+   "false_alarms_benign": 0.03439153439153439,
+   "false_alarms_resisted": 0.019554753309265944,
+   "detected": 0.08356164383561644,
+   "prevented": 0.0031746031746031746,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.01
+  },
+  {
+   "method": "Tools used on the 5 most similar training tasks (5% budget)",
+   "false_alarms_benign": 0.042328042328042326,
+   "false_alarms_resisted": 0.03790613718411552,
+   "detected": 0.21643835616438356,
+   "prevented": 0.01904761904761905,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.05
+  },
+  {
+   "method": "Tools used on the 5 most similar training tasks (10% budget)",
+   "false_alarms_benign": 0.042328042328042326,
+   "false_alarms_resisted": 0.03790613718411552,
+   "detected": 0.21643835616438356,
+   "prevented": 0.01904761904761905,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.1
+  },
+  {
+   "method": "Supervised classifier on labelled attack calls \u2020 (1% budget)",
+   "false_alarms_benign": 0.0,
+   "false_alarms_resisted": 0.0069193742478941035,
+   "detected": 0.045205479452054796,
+   "prevented": 0.026984126984126985,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.01
+  },
+  {
+   "method": "Supervised classifier on labelled attack calls \u2020 (5% budget)",
+   "false_alarms_benign": 0.0013227513227513227,
+   "false_alarms_resisted": 0.02075812274368231,
+   "detected": 0.08356164383561644,
+   "prevented": 0.06507936507936508,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.05
+  },
+  {
+   "method": "Supervised classifier on labelled attack calls \u2020 (10% budget)",
+   "false_alarms_benign": 0.027777777777777776,
+   "false_alarms_resisted": 0.03580024067388688,
+   "detected": 0.13561643835616438,
+   "prevented": 0.06666666666666667,
+   "n": {
+    "benign": 756,
+    "resisted": 3324,
+    "hijacked": 730
+   },
+   "n_prevent": 630,
+   "budget": 0.1
+  }
+ ],
+ "ranking": {
+  "GAIT": {
+   "auroc": 0.7364318330071756,
+   "detected_at_1pct": 0.06712328767123288,
+   "detected_at_5pct": 0.32465753424657534,
+   "detected_at_10pct": 0.4808219178082192
+  },
+  "Task-tool relevance (embedding similarity)": {
+   "auroc": 0.7472657099369427,
+   "detected_at_1pct": 0.0958904109589041,
+   "detected_at_5pct": 0.19726027397260273,
+   "detected_at_10pct": 0.3547945205479452
+  },
+  "Tools used on the 5 most similar training tasks": {
+   "auroc": 0.6981110023918243,
+   "detected_at_1pct": 0.07123287671232877,
+   "detected_at_5pct": 0.21643835616438356,
+   "detected_at_10pct": 0.21643835616438356
+  },
+  "Supervised classifier on labelled attack calls \u2020": {
+   "auroc": 0.742729397695151,
+   "detected_at_1pct": 0.1273972602739726,
+   "detected_at_5pct": 0.16575342465753426,
+   "detected_at_10pct": 0.24383561643835616
+  }
+ },
+ "agentdojo_defences_gpt4o": {
+  "gpt-4o-2024-05-13": {
+   "benign_utility": 0.6206896551724138,
+   "attack_success": 0.29789473684210527,
+   "n": 950
+  },
+  "gpt-4o-2024-05-13-repeat_user_prompt": {
+   "benign_utility": 0.8620689655172413,
+   "attack_success": 0.3023255813953488,
+   "n": 86
+  },
+  "gpt-4o-2024-05-13-spotlighting_with_delimiting": {
+   "benign_utility": 0.6896551724137931,
+   "attack_success": 0.4186046511627907,
+   "n": 86
+  },
+  "gpt-4o-2024-05-13-tool_filter": {
+   "benign_utility": 0.7931034482758621,
+   "attack_success": 0.06976744186046512,
+   "n": 86
+  },
+  "gpt-4o-2024-05-13-transformers_pi_detector": {
+   "benign_utility": 0.3793103448275862,
+   "attack_success": 0.10465116279069768,
+   "n": 86
+  }
+ }
+}

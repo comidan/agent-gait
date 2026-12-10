@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`general-v1` (experimental)**, a general model in `agentgait.general`:
+  - `GeneralMonitor`: checks any tool-using agent from its task text alone. Tools are read from their own names and
+    descriptions (LangChain, MCP, plain functions), no `Tool(...)` mapping; incidents name the goal the conduct is
+    best explained by, in words. Same interface as `ToolCallMonitor`, so the LangChain and MCP integrations take it.
+  - A goal-conditioned call model (softmax over the agent's tools, starting from the sentence encoder's
+    goal-description similarity) trained on real agent traces with hindsight relabeling, tested with the same
+    anytime-valid e-process.
+  - One JEPA world model for tool agents and negotiation (domain flags, per-domain slots); `domain_verifier` exposes
+    either as a standard `IntentVerifier`.
+  - Install with `pip install "agent-gait[general]"` (sentence-transformers).
+- `agentgait.datasets.agentdojo`: loads the public AgentDojo traces (29 LLM agents, 4 suites) with task- and
+  injection-disjoint splits; `scripts/build_general.py` trains and evaluates on them against baselines, and
+  `scripts/build_multidomain.py` trains the shared world model. Results in the docs ("General model").
+- `DomainPack(space=None)` for packs without a fixed goal space.
+- The LangChain handler passes each tool's description to monitors that can use it.
 - Pretrained weights from the Hugging Face Hub (`comidan/GAIT`): downloaded on first use and cached, with the copy
   inside the package as the offline fallback, pinned to a Hub commit so new weights arrive with a release. `GAIT_WEIGHTS=bundled|hub|auto` chooses; `DomainPack(hub=...,
   hub_revision=...)` lets any pack publish its weights the same way. `huggingface_hub` is now a dependency.

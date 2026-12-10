@@ -41,6 +41,7 @@ nav:
       - Tool-using agents: tool-agents.md
       - Negotiation and offers: negotiation.md
       - Your own domain: custom-domains.md
+      - General model (experimental): general.md
   - How it works: concepts.md
   - Benchmarks: benchmarks.md
   - Security model: security.md
