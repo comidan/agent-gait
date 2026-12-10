@@ -86,6 +86,11 @@ The task is read as the purposes it names (here *research* and *report*, togethe
 Misuse through permitted calls, mid-session hijacks and unrequested changes are what it is for; calls that should
 never happen belong in a deny-list. Guide: [tool-using agents](https://comidan.github.io/agent-gait/tool-agents/).
 
+**No tool mapping at all (experimental):** `pip install "agent-gait[general]"`, then
+`GeneralMonitor.pretrained(task="...", tools=my_tools)` reads the task as written and the tools from their own
+descriptions. Trained on real agent traces (AgentDojo); its false-alarm bound held on unseen tasks, but it catches
+few single-call hijacks at strict budgets. Guide and numbers: [general model](https://comidan.github.io/agent-gait/general/).
+
 ## Agent-to-agent negotiation, and any offer protocol
 
 ```python
@@ -217,7 +222,8 @@ agentgait train --domain toolagent-v1 # retrain a domain's world model
 
 ## Limitations (read before deploying)
 
-* **Simulated evaluation.** The tool-agent and main negotiation results come from simulators. The false-alarm
+* **Simulated evaluation.** The tool-agent and main negotiation results come from simulators (the experimental
+  general model is evaluated on real AgentDojo traces, with low detection at strict budgets). The false-alarm
   guarantee holds only if the world model is calibrated on honest traffic like the traffic it monitors: calibrate
   on yours, fine-tune when it differs, and watch for drift.
 * **Features are only as good as the mapping.** A tool mapped as harmless is scored as harmless.

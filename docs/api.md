@@ -8,6 +8,12 @@
 
 ::: agentgait.integrations.mcp
 
+## General model (experimental)
+
+::: agentgait.general
+
+::: agentgait.datasets.agentdojo
+
 ## Verification
 
 ::: agentgait.verifier.IntentVerifier

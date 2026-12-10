@@ -185,13 +185,16 @@ def cmd_domains(args) -> None:
     from .domains import list_domains
 
     for pack in list_domains():
-        sx = [pack.space.names[i] for i in pack.space.simplex]
-        private = [pack.space.names[i] for i in pack.space.nuisance]
         weights = "bundled weights" if pack.checkpoint else "no weights"
         print(_c("1", pack.name) + _c("2", f"  ({weights}{', simulator' if pack.extra.get('simulator') else ''})"))
         if pack.description:
             print(f"  {pack.description}")
-        print(f"  objectives: {', '.join(sx)}" + (f"   private: {', '.join(private)}" if private else ""))
+        if pack.space is None:
+            print("  objectives: open (goals written in plain language)")
+        else:
+            sx = [pack.space.names[i] for i in pack.space.simplex]
+            private = [pack.space.names[i] for i in pack.space.nuisance]
+            print(f"  objectives: {', '.join(sx)}" + (f"   private: {', '.join(private)}" if private else ""))
         if pack.schema is not None:
             print(f"  offer schema: {pack.schema.name} ({', '.join(f'{i.name} [{i.unit}]' for i in pack.schema.issues)})")
 

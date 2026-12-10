@@ -37,6 +37,7 @@ llm = ["transformers>=4.45", "accelerate", "pandas"]  # + `pip install --no-deps
 anac = ["negmas>=0.11"]   # GPL-2.0+: only for the ANAC benchmark (agentgait.sim.anac), never imported by the core
 langchain = ["langchain-core>=0.3"]
 mcp = ["mcp>=1.2"]
+general = ["sentence-transformers>=2.2"]   # the open-vocabulary model in agentgait.general (general-v1)
 integrations = ["langchain-core>=0.3", "mcp>=1.2"]
 docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 
