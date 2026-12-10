@@ -15,6 +15,12 @@ benchmarks, `agent-gait[llm]` for the LLM baselines, `agent-gait[anac]` for the 
 
 Python 3.10 to 3.13. Everything runs on a CPU; a GPU only speeds up training and large evaluations.
 
+**Pretrained weights.** The bundled world models are published on the Hugging Face Hub at
+[`comidan/GAIT`](https://huggingface.co/comidan/GAIT). GAIT downloads them on first use (then works from the local
+cache) and falls back to the copy inside the package when the Hub can't be reached. Set `GAIT_WEIGHTS=bundled` to
+never touch the network, or `GAIT_WEIGHTS=hub` to require the Hub copy. Checkpoints are loaded as data only, so a
+weights file can't run code.
+
 ## Check a tool-using agent against its task
 
 ```python

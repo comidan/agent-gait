@@ -11,6 +11,10 @@ register_domain(DomainPack("claims-v1", SPACE, checkpoint="claims-v1.pt", descri
 verifier = IntentVerifier.pretrained("claims-v1")
 ```
 
+Weights can also live on the Hugging Face Hub: `DomainPack(..., hub=("your-org/your-repo", "claims-v1.pt"),
+hub_revision="v1.0")` downloads them on first use, with `checkpoint` (if given) as the offline fallback. Pin a
+`hub_revision` (a tag or commit) when you want every install to score with exactly the weights you calibrated.
+
 To ship a pack in your own package, so that `pip install your-package` makes it available everywhere:
 
 ```toml

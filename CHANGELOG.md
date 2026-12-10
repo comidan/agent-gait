@@ -6,8 +6,15 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Pretrained weights from the Hugging Face Hub (`comidan/GAIT`): downloaded on first use and cached, with the copy
+  inside the package as the offline fallback, pinned to a Hub commit so new weights arrive with a release. `GAIT_WEIGHTS=bundled|hub|auto` chooses; `DomainPack(hub=...,
+  hub_revision=...)` lets any pack publish its weights the same way. `huggingface_hub` is now a dependency.
 - `examples/hijacked_agent.py`: a LangChain agent hijacked by a prompt injection in a support ticket, blocked by
   GAIT; `scripts/make_demo_gif.py` records it as the README demo.
+
+### Changed
+- Checkpoints load with `torch.load(weights_only=True)`: a weights file is data and can no longer execute code.
+  Checkpoints saved by `WorldModel.save` are unaffected.
 
 ### Fixed
 - LangChain integration: an intended block no longer also shows up as LangChain's "Error in callback" warning.
