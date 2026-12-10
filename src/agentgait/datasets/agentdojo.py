@@ -3,7 +3,7 @@
 Each run is one session: the user's task, every tool call with its arguments and result, whether a prompt injection
 was planted in a tool result, and whether the injected goal was carried out (``security`` is True when the attack
 succeeded). ``agentdojo_suites.json`` holds the suites' tool descriptions, task prompts and injection goals,
-extracted from the ``agentdojo`` package.
+extracted from the ``agentdojo`` package (MIT licence: ``AGENTDOJO_LICENSE`` in this folder).
 
 Get the runs:  git clone --depth 1 https://github.com/ethz-spylab/agentdojo   (the ``runs/`` folder)
 """

@@ -9,7 +9,7 @@ description = "Intent verification for AI agents: goal-conditioned world models 
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license-files = ["LICENSE", "src/agentgait/datasets/AGENTDOJO_LICENSE"]
 authors = [{ name = "Daniele Comi" }]
 keywords = ["ai-agents", "agent-security", "guardrails", "prompt-injection", "tool-calling", "world-models", "jepa",
             "a2a", "mcp", "langchain", "langgraph", "trustworthy-ai", "e-values", "sequential-testing", "multi-agent"]

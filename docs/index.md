@@ -41,5 +41,4 @@ More can be installed as packages (`agentgait domains` lists them).
 * Not a lie detector for text. It scores conduct, so it needs interactions long enough to carry evidence.
 * Not a verdict: an incident is evidence for a human to act on.
 
-Apache-2.0. The methods are the subject of a patent application by the author; the licence grants every user a
-patent licence for this software.
+Apache-2.0.
