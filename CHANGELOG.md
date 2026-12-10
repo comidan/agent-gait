@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Added
 - **`general-v1` (experimental)**, a general model in `agentgait.general`:
   - `GeneralMonitor`: checks any tool-using agent from its task text alone. Tools are read from their own names and

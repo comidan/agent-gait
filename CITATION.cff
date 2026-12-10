@@ -9,8 +9,8 @@ abstract: >-
 authors:
   - family-names: Comi
     given-names: Daniele
-version: 0.1.0
-date-released: 2026-12-08
+version: 0.2.0
+date-released: 2026-12-10
 license: Apache-2.0
 repository-code: "https://github.com/comidan/agent-gait"
 url: "https://comidan.github.io/agent-gait"

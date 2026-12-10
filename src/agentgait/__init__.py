@@ -21,7 +21,7 @@ from .toolagent import MandateViolation, Tool, ToolCallMonitor, ToolMap, task_de
 from .train import TransitionDataset, fine_tune, train_world_model
 from .verifier import Hypotheses, IntentVerifier, VerificationSession
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "PROCUREMENT",
